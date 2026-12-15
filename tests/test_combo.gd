@@ -12,8 +12,8 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var player = main.get_node("Player")
 	var sprite: AnimatedSprite2D = player.get_node("AnimatedSprite2D")
-	check(sprite.sprite_frames.get_frame_count("punch") == 8, "soco tem 8 quadros")
-	check(sprite.sprite_frames.get_frame_count("kick") == 8, "chute tem 8 quadros")
+	check(sprite.sprite_frames.get_frame_count("punch") == 12, "soco tem 12 quadros")
+	check(sprite.sprite_frames.get_frame_count("kick") == 12, "chute tem 12 quadros")
 	var zombies = get_tree().get_nodes_in_group("enemy")
 	check(zombies.size() >= 1, "ha zumbis na fase (%d)" % zombies.size())
 	var z = zombies[0]
@@ -43,7 +43,7 @@ func _ready() -> void:
 		Input.action_press("attack")
 		await get_tree().physics_frame
 		Input.action_release("attack")
-		for i in 16: await get_tree().physics_frame
+		for i in 34: await get_tree().physics_frame
 		if is_instance_valid(z) and not z.dead:
 			z.global_position = player.global_position + Vector2(75, 0)
 			z.stagger_timer = 0.0

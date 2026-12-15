@@ -68,3 +68,12 @@
 - Testes reais (headless, tests/test_combo.tscn): punch/kick com 8 quadros; combo completo sem gastar mana (100->100), zumbi morreu (30->0) e essência coletada (0->1); F gastou mana. Regressão test_melhorias passou e cena principal rodou 300 frames sem erros. Screenshots reais (Xvfb): etapa2-soco-screenshot.png e etapa2-chute-screenshot.png.
 - Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-socos-chutes-windows.zip.
 - Limitação: em alguns quadros o rabo de cavalo encosta na borda da célula da folha gerada (corte mínimo na ponta do cabelo); cenário continua de formas simples e sem som.
+
+## Etapa 2 — animações fluidas e bugs visuais (feedback do Maycon, 15/12/2026)
+- Feedback: "quando fica parada aparece algo na sobrancelha, e quando ataca, aparece tipo uma seta na parte de trás. podemos aumentar os números de quadros para deixar bem mais fluidos".
+- Causas encontradas: (1) a piscada pintada sobre o quadro 5 do idle antigo era uma linha escura sobre olho/sobrancelha; (2) fragmentos soltos da folha gerada (ponta de cabelo da célula vizinha) nos quadros punch_5/punch_6 (crescente de 119/89px atrás dela, a "seta") e slivers no topo de kick_5/kick_6, além de halo de alpha baixo ao redor dos sprites.
+- Correções: piscada repintada a partir do quadro vizinho (olho aberto limpo, verificado ampliado); todos os componentes soltos removidos e halo de alpha limpo — cada sprite final é um único componente, fundo 100% transparente ao redor, verificado sobre fundo claro e escuro.
+- Quadros aumentados: idle 8->12 quadros a 10fps (interpolação por deformação dos quadros corrigidos; a folha idle nova gerada veio de frente/com nuvem de respiração e foi descartada), soco 8->12 e chute 8->12 a 24fps (folhas novas desenhadas à mão geradas, 3 imagens no total nesta rodada; anatomia inspecionada quadro a quadro: exatamente 2 braços e 2 pernas nos 36 quadros, sem membros extras/fantasma; morphing por fluxo óptico foi testado e descartado por criar pernas fantasma). Duração do golpe ~0,50s.
+- Folha de contato ampliada (claro+escuro) e GIFs: ~/workspace/goals/jogo-2d-a-mensageira-da-cura/files/contato-animacoes-luna.png, luna-idle-12.gif, luna-combo-12.gif.
+- Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-animacoes-fluidas-windows.zip.
+- Limitação: a jaqueta do idle continua creme (folha antiga) enquanto soco/chute/corrida são verdes; cenário de formas simples e sem som.
