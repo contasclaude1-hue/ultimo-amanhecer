@@ -24,8 +24,8 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	check(sprite.animation == "idle", "parada usa idle (%s)" % sprite.animation)
 	check(sprite.sprite_frames.get_frame_count("idle") == 60, "idle 60 quadros")
-	check(absf(sprite.sprite_frames.get_animation_speed("idle") - 15.0) < 0.01,
-		"idle 15fps (ciclo calmo de 4s)")
+	check(absf(sprite.sprite_frames.get_animation_speed("idle") - 60.0) < 0.01,
+		"idle 60fps (bounce guarda 1 ciclo/s)")
 
 	var pos0: Vector2 = player.global_position
 	var seen := {}
@@ -35,7 +35,7 @@ func _ready() -> void:
 	var y_max := -999.0
 	var rot_max := 0.0
 	sprite.play("idle")
-	for i in 260:  # > 4s: ciclo completo
+	for i in 75:  # > 1s: ciclo completo do bounce
 		await get_tree().physics_frame
 		seen[sprite.frame] = true
 		scale_min.x = minf(scale_min.x, sprite.scale.x)

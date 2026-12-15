@@ -74,8 +74,9 @@ func _ready() -> void:
 
 func _build_sprite_frames() -> void:
 	var frames := SpriteFrames.new()
-	# Idle calmo: 60 quadros a 15fps = ciclo lento de 4s, sem pulso.
-	_add_animation(frames, "idle", "idle", 60, 15.0)
+	# Idle guarda de luta (ref. de movimento: idles de Street Fighter 6):
+	# 60 quadros a 60fps = bounce de peso de 1 ciclo/s, sem escala/squash.
+	_add_animation(frames, "idle", "idle", 60, 60.0)
 	_add_animation(frames, "run", "run", 30, 60.0)
 	# jump usa os quadros de impulso/subida; fall usa o de queda.
 	frames.add_animation("jump")
@@ -347,12 +348,11 @@ func _update_sprite_motion(delta: float) -> void:
 	var bob := 0.0
 	var tilt := 0.0
 	if sprite.animation == "idle" and is_on_floor() and absf(velocity.x) <= 40.0:
-		# Idle calmo: NENHUM micro-movimento por código. Sem escala
-		# senoidal, sem oscilação vertical e sem inclinação rítmica —
-		# isso fazia a Luna parecer pulsar como um coração. A vida do
-		# idle está só nos quadros desenhados (respiração localizada
-		# no peito/ombros, rabo de cavalo lento e piscada), com cabeça
-		# e pés fixos. bob/tilt ficam zerados e a escala volta à base.
+		# Idle guarda de luta: NENHUM micro-movimento por código e
+		# nenhuma escala/squash (era o "pulso de coração"). O bounce
+		# de peso, joelhos flexionando, mãos em guarda circulando e
+		# follow-through atrasado (cabelo/jaqueta/mochila) estão nos
+		# quadros; aqui bob/tilt ficam zerados e a escala volta à base.
 		pass
 	elif not is_on_floor():
 		tilt = clampf(velocity.y / 2600.0, -0.16, 0.22) * float(facing)

@@ -4,7 +4,7 @@ Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
 atravessa as ruínas de uma cidade pós-apocalíptica.
 
 ## Como jogar
-- **Windows:** baixe o ZIP da Etapa 2 (idle calmo), extraia e dê dois cliques em
+- **Windows:** baixe o ZIP da Etapa 2 (idle guarda de luta), extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
@@ -38,10 +38,11 @@ atravessa as ruínas de uma cidade pós-apocalíptica.
   cobre o corpo inteiro, incluindo a cabeça.
 - **Luna (skin única em todas as animações):** jaqueta verde remendada, mochila com frascos azuis e rabo de cavalo longo balançando na corrida, no pulo e na queda,
   com inclinação do corpo e squash & stretch ao pousar/pular/dash.
-  Parada, ela respira com calma: idle de 60 quadros a 15fps (ciclo lento de 4s),
-  movimento mínimo e localizado (peito/ombros ~1px, ponta do rabo de cavalo
-  balançando devagar, piscada ocasional), cabeça e pés fixos e sem nenhum
-  pulso de escala/oscilação por código.
+  Parada, ela fica em guarda de luta (referência de movimento: idles de
+  Street Fighter 6): bounce de peso contínuo de 1 ciclo por segundo
+  (60 quadros a 60fps), joelhos flexionando, mãos em guarda circulando,
+  respiração no peito/ombros e follow-through atrasado no rabo de cavalo,
+  jaqueta e mochila — sem squash/escala do corpo e com os pés plantados.
 - Dano na Luna: flash vermelho, empurrão e breve invencibilidade.
   Se a vida zerar, ela renasce no início (essência mantida).
 

@@ -93,3 +93,10 @@
 - Verificação: GIF luna-idle-calmo.gif e folha de contato com zoom do rosto contato-idle-calmo.png na pasta do goal.
 - Testes headless: novo tests/test_idle_calmo.tscn (idle 60 quadros a 15fps ciclando todos, desvio 0,00px, variação de escala 0,0000, oscilação vertical 0,00px, rotação 0,0000 rad) ALL PASS; test_combo, test_melhorias e test_skin60 (atualizado para 15fps) ALL PASS; cena principal 300 frames sem erros.
 - Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-idle-calmo-windows.zip.
+
+## Etapa 2 — idle guarda de luta estilo SF6 (referência do Maycon, 15/12/2026)
+- Referência enviada por ele: compilação de animações idle de Street Fighter 6 (YouTube tsVHQafFGFs). Estilo alvo registrado: idle de guarda de luta — só referência de movimento, personagem e arte originais da Luna, nada copiado.
+- Novo idle aplicado: postura de guarda (perfil, joelhos levemente flexionados, punho alto à frente circulando e cotovelo baixo em contramovimento — guarda assimétrica, olhar fixo à frente); bounce/balanço de peso contínuo de 1 ciclo por segundo (60 quadros a 60fps, loop emendado), amplitude vertical pequena (quadril/tronco ~6px na folha 360x320, ~2% da altura), transferência de peso frente/trás, joelhos flexionando quando o quadril desce, respiração em peito/ombros, cabeça com leve contramovimento (amplitude menor e fase deslocada, sem deformar o rosto). SEM squash/escala do corpo em nenhum momento (foi o que virou o "pulso de coração") e sem micro-movimento por código.
+- Follow-through com atraso: rabo de cavalo, mochila/frascos e barra da jaqueta balançam alguns quadros depois do tronco. Pés plantados (solas pixel-idênticas em todos os quadros, y=320) com microajuste vivo no calcanhar traseiro acima da sola. Rosto limpo em todos os quadros (verificado ampliado na folha de contato), skin unificada verde mantida.
+- Verificação: GIF de aprovação luna-idle-sf6.gif (60fps, loop de 1s) e folha de contato com zoom do rosto contato-idle-sf6.png na pasta do goal.
+- Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-idle-guarda-sf6-windows.zip.
