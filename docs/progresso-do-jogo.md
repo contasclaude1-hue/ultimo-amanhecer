@@ -527,3 +527,101 @@
   rápido sem girar, cruzamentos claros, tiros e andar nos dois
   sentidos. Entrega ao Maycon: somente o vídeo; build Windows
   recompilada e guardada (ultimo-amanhecer-mundo-windows.zip).
+
+## 15/12/2026 — Fase 2 Hospital + HUD organizado + Pacote de Áudio
+
+- **Fase 2 — Hospital abandonado jogável** (layout/arte do Pacote
+  Mundo `fases/02_hospital`, assets em `assets/mundo/fase2/`, 17 PNG):
+  parallax em 5 camadas, chão/plataformas/paredes nos Rect2 exatos do
+  layout.json (mundo 4608px), decoração do pacote + obstáculos
+  compartilhados (carrinho, vidro, escombro, fio elétrico), goteiras/
+  lâmpadas frias/poeira/neblina. **Escada e água do tema:** 2 escadas
+  do layout (recepção x485-533 e quarentena x2450, 360px) + ala
+  inundada com água (x1455-1585). Ajustes documentados de
+  completabilidade: escada extra no fosso seco x3008-3144 (fundo a
+  820, 180px abaixo do chão; o pulo sobe ~162px, sem escada seria
+  prisão) e 7 baús de arma espalhados (o layout só trazia
+  essência/munição) p/ a fase ser jogável direto pela seleção.
+  Baús: armas pistola x450, submetralhadora x1150, espingarda x1850,
+  rifle de assalto x2350, rifle de precisão x2750, besta x3650,
+  improvisada x4050; munição x2100/4180; essência nas rotas altas
+  x1020 (arquivo secreto) e x2520 (quarentena). Checkpoint x1650,
+  loja x3400, placas de área (Recepção/Arquivo secreto/Ala inundada/
+  Quarentena/Corredor final/Saída) + placas de tutorial. 12 zumbis
+  com os 9 tipos distribuídos. Vitória derrotando os 12 OU chegando
+  à saída x4480. **Acesso:** menu principal -> "Selecionar fase"
+  (Fase 1 Cidade destruída / Fase 2 Hospital abandonado) E botão
+  "Próxima fase: Hospital" na vitória da Fase 1 (tela de vitória
+  agora fica até escolher: próxima fase/continuar/menu).
+  Arquitetura: `main.gd` orientado a dados de fase
+  (`_setup_phase1/_setup_phase2`), player com múltiplas
+  escadas/águas; física/dano/comandos/números inalterados, Fase 1
+  com geometria e posições exatas de antes.
+- **HUD/nomes/tudo organizado** (pedido "ta tudo desorganizado"):
+  grade única com margem 24px e painéis 400px — vida (barra +
+  número) e essência+zumbis restantes no painel superior esquerdo;
+  título da fase no superior direito; arma (ícone+nome+munição) e
+  dica alinhados no inferior direito; lembrete de comandos no
+  inferior esquerdo; mensagens de desbloqueio/pickup/checkpoint num
+  único aviso central superior com painel; título+subtítulo da fase
+  ao entrar; prompts [E], nomes de baú (com placa), checkpoint/loja
+  e placas de área centrados, mesma fonte/tamanhos por função;
+  nome do zumbi (15px, centrado) só quando perto (<460px) ou em
+  alerta, sem poluir; menus (principal, seleção, pausa, morte,
+  vitória, loja) com títulos centrados e botões em coluna única
+  320x76 pt-BR. Conferência visual inspecionada:
+  goal files/conferencia-hud-organizado.png.
+- **Pacote de Áudio integrado** (ZIP 58.766.407 bytes, 746 arquivos:
+  676 WAV PCM16 mono 44,1kHz + 60 OGG + docs; nenhum script/
+  executável). Auditoria própria: 0 clipping nos 676 WAV, 0
+  silêncio, durações WAV 0,13-3,8s; QA do pacote: 735 áudios de
+  runtime, 56 loops, picos -3,8 a -2,3 dBFS, 0 duplicados.
+  Copiados 665 arquivos (43,5 MB) p/ `assets/audio/` (fases 1-2;
+  chefões e fases 3-8 ficam no pacote). Autoload `Audio`
+  (`scripts/audio.gd` + tabela gerada `scripts/audio_data.gd`, 279
+  eventos): buses Master -1dB/Musica/Efeitos/Ambiente/Interface,
+  variação sem repetição imediata, pitch 0,96-1,04 nos efeitos,
+  anti-empilhamento, players posicionais 2D p/ sons do mundo.
+  Ligados: Luna (passos andar/correr/agachar, pulo, aterrissagem
+  leve/pesada, dash, escada, nado, mergulho, sair da água, dor,
+  morte, reviver, esforços), corpo a corpo (soco/chute no ar e
+  impacto, block, parry), 7 armas (tiro, recarga, clique seco,
+  sacar/guardar, cápsula/cartucho/virote, impactos
+  zumbi/concreto/terra), 9 zumbis (gemido de patrulha, alerta,
+  ataque, acerta Luna, atingido soco/tiro, atordoado, morte, queda
+  do corpo, passos por tipo, cuspe/impacto, chiado+explosão,
+  ricochete do blindado), itens (baú, desbloqueio, munição,
+  essência, bandagem/kit, checkpoint, loja), interface (confirmar,
+  voltar, selecionar fase, iniciar, pausa/retomar, vitória, game
+  over, loop de vida baixa), ambiente (cama da fase + vento/goteira
+  + pontuais esparsos por fase) e **música dinâmica**: menu em loop,
+  3 stems sincronizados por fase (exploração/perseguição/combate,
+  crossfade ~1,1s por aggro/distância), stingers de vitória e
+  game over. Vocalizações são síntese provisória do pacote (não
+  vozes humanas), conforme o LEIA-ME dele.
+- Testes headless: importação OK; cena principal 300 frames sem
+  erros; novo `test_fase2` ALL PASS (24 checks: layout, baús sobre
+  superfícies, rota alta <=162px, 12 zumbis/9 tipos, HUD em grade,
+  baú da pistola, escada longa, água, checkpoint, loja, saída
+  vence, seleção troca p/ Fase 1 intacta); novo `test_audio` ALL
+  PASS (buses, 279 eventos/665 arquivos carregam, disparo por
+  categoria, anti-empilhamento, stems+crossfade, ambiente, vida
+  baixa, stingers, menu); regressões test_armas, test_zumbis,
+  test_combo, test_rework, test_mundo e test_direcao ALL PASS.
+- Vídeo completo COM SOM (Movie Maker 60fps, 7133 quadros, 118,9s,
+  1280x720, H.264 + AAC estéreo; volumedetect média -21,9 dB, pico
+  -4,8 dB após +8 dB na conversão): goal
+  files/video-completo-teste-tudo.mp4 — menu -> seleção -> Fase 2
+  (andar/correr/pular/dash/agachar, escadas, água) -> combo
+  desarmado -> baús e as 7 armas atirando/recarregando/trocando 1-8
+  -> 9 tipos de zumbi -> checkpoint, loja, drops/cura -> pausa ->
+  morte/respawn no checkpoint -> vitória na saída. Quadros
+  inspecionados (HUD organizado, sem tela preta). Limitação do
+  roteiro: zumbis-alvo com física pausada mantêm o flash vermelho
+  de dano (no jogo real ele apaga em 0,16s).
+- Build somente Windows guardada: ultimo-amanhecer-mapa2-windows.zip
+  (~172 MB; exe ~231 MB PE32+ x86-64 + LEIA-ME). Entrega ao Maycon:
+  somente o vídeo primeiro; build por último, após aprovação.
+- PNGs/áudios novos pendentes de upload web no GitHub: 17 PNG da
+  Fase 2 (assets/mundo/fase2/) + 665 áudios (assets/audio/**),
+  além dos pendentes anteriores do Pacote Mundo.

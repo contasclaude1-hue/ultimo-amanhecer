@@ -51,6 +51,30 @@ const TYPE_CONFIG := {
 
 signal died
 
+# Nome legível e consistente acima do zumbi, só quando perto da Luna
+# ou em alerta — sem poluir a tela com placas distantes.
+const TYPE_NAMES := {
+	"comum": "Zumbi comum", "comum_enfermeira": "Enfermeira",
+	"corredor": "Corredor", "tanque": "Tanque", "cuspidor": "Cuspidor",
+	"explosivo": "Explosivo", "rastejante": "Rastejante",
+	"blindado": "Blindado", "mutante_especial": "Mutante",
+}
+const NAME_FONT := preload(
+	"res://assets/mundo/interface/fontes/DejaVuSans-Bold.ttf")
+var name_label: Label
+var _gemido_timer := randf_range(3.0, 9.0)
+var _passo_timer := 0.0
+
+
+func audio_name() -> String:
+	match zombie_type:
+		"comum_enfermeira":
+			return "enfermeira"
+		"mutante_especial":
+			return "mutante"
+		_:
+			return zombie_type
+
 @export var zombie_type := "comum"
 
 var health := 30
@@ -93,6 +117,7 @@ func _ready() -> void:
 	_build_hurtbox()
 	_build_body_shape()
 	_build_stars()
+	_build_name_label()
 	_build_sprite_frames()
 	sprite.scale = Vector2.ONE * VISUAL_SCALE
 	# Canvas 512x448, pivô (256,400): centro do sprite fica 88px
@@ -163,6 +188,25 @@ func _build_stars() -> void:
 	add_child(_stars)
 
 
+func _build_name_label() -> void:
+	name_label = Label.new()
+	name_label.text = TYPE_NAMES.get(zombie_type, "Zumbi")
+	name_label.position = Vector2(-100, -cfg.hurt.y - 44.0)
+	name_label.size = Vector2(200, 24)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.z_index = 6
+	name_label.add_theme_font_override("font", NAME_FONT)
+	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.add_theme_color_override("font_color",
+		Color(1, 0.92, 0.82))
+	name_label.add_theme_color_override("font_shadow_color",
+		Color(0, 0, 0, 0.92))
+	name_label.add_theme_constant_override("shadow_offset_x", 2)
+	name_label.add_theme_constant_override("shadow_offset_y", 2)
+	name_label.visible = false
+	add_child(name_label)
+
+
 func _play(anim: String, restart: bool = false) -> void:
 	if sprite.animation != anim or restart or not sprite.is_playing():
 		sprite.play(anim)
@@ -172,12 +216,17 @@ func apply_stun(duration: float) -> void:
 	if dead:
 		return
 	stun_timer = maxf(stun_timer, duration)
+	Audio.play("zumbi_%s_atordoado" % audio_name(), global_position)
 	attack_windup_timer = -1.0
 	velocity.x = 0.0
 	_play("stun", true)
 
 
 func _physics_process(delta: float) -> void:
+	if name_label:
+		name_label.visible = not dead and is_instance_valid(player) \
+			and (aggro or global_position.distance_to(
+				player.global_position) < 460.0)
 	if dead:
 		return
 	attack_timer -= delta
@@ -228,6 +277,7 @@ func _physics_process(delta: float) -> void:
 		var dy: float = absf(player.global_position.y - global_position.y)
 		if not aggro and dist <= DETECT_RANGE:
 			aggro = true
+			Audio.play("zumbi_%s_alerta" % audio_name(), global_position)
 			alert_timer = _anim_duration("alert")
 			_face(signf(dx))
 			_play("alert", true)
@@ -267,11 +317,35 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
 		if not busy and alert_timer <= 0.0:
 			_play("idle")
+	# Áudio: gemido esparso na patrulha e passos ao se mover.
+	_gemido_timer -= delta
+	if _gemido_timer <= 0.0:
+		_gemido_timer = randf_range(6.0, 14.0)
+		if is_instance_valid(player) and global_position.distance_to(
+				player.global_position) < 750.0:
+			Audio.play("zumbi_%s_gemido" % audio_name(),
+				global_position)
+	_passo_timer -= delta
+	if move_dir != 0.0 and not busy and _passo_timer <= 0.0:
+		_passo_timer = 0.62 if zombie_type in ["tanque", "rastejante"] \
+			else 0.46
+		var passo := "zumbi_%s_passo" % audio_name()
+		if zombie_type == "tanque":
+			passo = "zumbi_tanque_passo_pesado"
+		elif zombie_type == "blindado":
+			passo = "zumbi_blindado_passo_metalico"
+		elif zombie_type == "rastejante":
+			passo = "zumbi_rastejante_arrasto"
+		Audio.play(passo, global_position)
 	move_and_slide()
 
 
 func _start_attack(kind: String, dir: float) -> void:
 	attack_kind = kind
+	if kind == "spit":
+		Audio.play("zumbi_cuspidor_cuspe", global_position)
+	else:
+		Audio.play("zumbi_%s_ataque" % audio_name(), global_position)
 	_face(dir)
 	attack_timer = 1.1 if kind == "melee" else 2.2
 	attack_windup_timer = cfg.windup if kind == "melee" else 0.45
@@ -293,6 +367,8 @@ func _resolve_attack() -> void:
 	if dist <= cfg.range + 26.0 \
 			and absf(player.global_position.y - global_position.y) < 110.0:
 		if player.has_method("take_damage"):
+			Audio.play("zumbi_%s_acerta_luna" % audio_name(),
+				global_position)
 			player.take_damage(cfg.damage, global_position, self)
 
 
@@ -318,9 +394,13 @@ func take_damage(amount: int, direction: Vector2) -> void:
 	if zombie_type == "blindado" and signf(direction.x) == -float(facing) \
 			and direction.x != 0.0:
 		final_amount = maxi(1, int(round(amount * 0.5)))
+		Audio.play("zumbi_blindado_ricochete", global_position)
 		_spawn_fx(["zumbi_fx_blindagem_00.png", "zumbi_fx_blindagem_01.png"],
 			global_position + Vector2(facing * 30.0, -110), 0.28)
 	health -= final_amount
+	Audio.play("zumbi_%s_atingido_%s" % [audio_name(),
+		"tiro" if direction.length() < 2.0 else "soco"],
+		global_position)
 	aggro = true
 	alert_timer = 0.0
 	spawn_timer = 0.0
@@ -348,6 +428,9 @@ func _die() -> void:
 		_stars.visible = false
 	sprite.modulate = Color.WHITE
 	velocity = Vector2.ZERO
+	Audio.play("zumbi_%s_morte" % audio_name(), global_position)
+	if zombie_type == "explosivo":
+		Audio.play("zumbi_explosivo_chiado", global_position)
 	_play("death", true)
 	# Animação de morte completa antes de dropar/sumir.
 	var tween := create_tween()
@@ -359,6 +442,7 @@ func _finish_death() -> void:
 	if _death_finished:
 		return
 	_death_finished = true
+	Audio.play("zumbi_%s_queda_corpo" % audio_name(), global_position)
 	if zombie_type == "explosivo":
 		_explode()
 	var essence := Area2D.new()
@@ -396,6 +480,7 @@ func _finish_death() -> void:
 
 
 func _explode() -> void:
+	Audio.play("zumbi_explosivo_explosao", global_position)
 	_spawn_fx(["zumbi_fx_explosao_00.png", "zumbi_fx_explosao_01.png",
 		"zumbi_fx_explosao_02.png", "zumbi_fx_explosao_03.png"],
 		global_position, 0.55)

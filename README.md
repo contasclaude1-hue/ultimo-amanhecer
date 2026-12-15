@@ -1,4 +1,30 @@
-# O Último Amanhecer — Fase 1 Cidade destruída (Pacote Mundo)
+# O Último Amanhecer — Fase 1 Cidade destruída + Fase 2 Hospital abandonado
+
+> **15/12/2026 (mapa 2 + HUD organizado):** **Fase 2 — Hospital
+> abandonado** jogável, montada do layout/arte do Pacote Mundo
+> (`fases/02_hospital`): parallax em 5 camadas, chão/plataformas
+> alinhados às colisões do layout, 2 escadas do layout + 1 no fosso
+> seco (sem ela o fosso de 180px seria prisão — o pulo sobe ~162px),
+> ala inundada com água, placas de área (Recepção, Arquivo secreto,
+> Ala inundada, Quarentena, Corredor final, Saída), 11 baús
+> (7 armas, 2 munição, 2 essência nas rotas altas), checkpoint
+> x=1650, loja x=3400 e 12 zumbis com os 9 tipos. Vence derrotando
+> os 12 ou chegando à saída x=4480. **Acesso:** menu principal ->
+> "Selecionar fase" (Fase 1 / Fase 2) e botão "Próxima fase:
+> Hospital" na vitória da Fase 1. **HUD reorganizado em grade**
+> (margem 24px): vida+essência+zumbis no painel superior esquerdo,
+> título da fase no superior direito, arma+munição+dica no inferior
+> direito, mensagens de desbloqueio/pickup num único aviso central,
+> prompts [E] e placas centrados e consistentes, nome do zumbi
+> legível só quando perto/em alerta, título da fase ao entrar e
+> menus com botões em coluna centrada. Física, dano, comandos e
+> números inalterados; Fase 1 intacta (regressões ALL PASS).
+> **Áudio:** Pacote de Áudio do ChatGPT integrado (665 arquivos em
+> `assets/audio/`, 279 eventos): buses Master/Musica/Efeitos/
+> Ambiente/Interface, Luna/armas/zumbis/itens/interface, ambiente
+> por fase e música dinâmica em 3 stems sincronizados
+> (exploração/perseguição/combate) + menu/vitória/game over.
+> Vocalizações são síntese provisória do pacote.
 
 > **15/12/2026 (mundo):** Pacote Mundo e Complementos do ChatGPT
 > integrado — Fase 1 **Cidade destruída** com cenário desenhado

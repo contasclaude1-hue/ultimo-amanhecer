@@ -61,6 +61,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _impact() -> void:
+	Audio.play("zumbi_cuspidor_cuspe_impacto", global_position)
 	rotation = 0.0
 	_sprite.texture = load("res://assets/efeitos/zumbis/zumbi_fx_cuspe_impacto_01.png")
 	_sprite.scale = Vector2.ONE * 0.4

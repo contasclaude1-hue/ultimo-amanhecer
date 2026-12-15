@@ -129,8 +129,12 @@ var _flip_cooldown := 0.0
 var dead := false
 
 # Regiões da fase (main.gd confirma os mesmos valores).
-var ladder_rect := Rect2(596, 520, 48, 120)  # centro x=620, topo 520, chão 640
-var water_rect := Rect2(1305, 652, 140, 208)  # piscina no buraco x1300-1450
+var ladder_rect := Rect2(596, 520, 48, 120)  # escada ativa (Fase 1)
+var water_rect := Rect2(1305, 652, 140, 208)  # água ativa (Fase 1)
+# Todas as escadas/águas da fase (main.gd preenche; Fase 2 tem 3
+# escadas). ladder_rect/water_rect guardam a região ativa atual.
+var ladder_rects: Array = [ladder_rect]
+var water_rects: Array = [water_rect]
 
 # Estados/mecânicas (expostos para testes).
 var crouching := false
@@ -427,6 +431,7 @@ func _physics_process(delta: float) -> void:
 		_normal_move(delta, direction, locked)
 
 	move_and_slide()
+	_update_audio_steps(delta, direction)
 	_handle_landing(fall_speed)
 	_update_animation(direction)
 	_update_sprite_motion(delta)
@@ -437,24 +442,31 @@ func _physics_process(delta: float) -> void:
 # ---------------- ambiente: escada e água ----------------
 
 func _near_ladder() -> bool:
-	var cx := ladder_rect.get_center().x
-	return absf(global_position.x - cx) <= 42.0 \
-		and global_position.y >= ladder_rect.position.y - 8.0 \
-		and global_position.y <= ladder_rect.position.y + ladder_rect.size.y + 8.0
+	for rect in ladder_rects:
+		if absf(global_position.x - rect.get_center().x) <= 42.0 \
+				and global_position.y >= rect.position.y - 8.0 \
+				and global_position.y <= rect.position.y + rect.size.y + 8.0:
+			ladder_rect = rect
+			return true
+	return false
 
 
 func _update_environment(delta: float) -> void:
 	_water_exit_cooldown -= delta
 	var center := global_position + Vector2(0, -42)
 	if not in_water and _water_exit_cooldown <= 0.0 and not climbing:
-		if center.x >= water_rect.position.x and center.x <= water_rect.position.x + water_rect.size.x \
-				and global_position.y > water_rect.position.y + 24.0 \
-				and center.y < water_rect.position.y + water_rect.size.y:
-			in_water = true
-			velocity.y *= 0.35
-			_cancel_attack()
-			_cancel_reload()
-			_spawn_splash()
+		for rect in water_rects:
+			if center.x >= rect.position.x and center.x <= rect.position.x + rect.size.x \
+					and global_position.y > rect.position.y + 24.0 \
+					and center.y < rect.position.y + rect.size.y:
+				water_rect = rect
+				in_water = true
+				velocity.y *= 0.35
+				_cancel_attack()
+				_cancel_reload()
+				_spawn_splash()
+				Audio.play("luna_mergulho", global_position)
+				break
 	elif in_water:
 		if center.x < water_rect.position.x - 18.0 \
 				or center.x > water_rect.position.x + water_rect.size.x + 18.0 \
@@ -541,6 +553,7 @@ func _normal_move(delta: float, direction: float, locked: bool) -> void:
 		_cancel_attack()
 		land_timer = 0.0
 		velocity.y = JUMP_VELOCITY
+		Audio.play("luna_pulo", global_position)
 		_can_cut_jump = true
 		_squash = -0.18
 		jump_buffer_timer = 0.0
@@ -559,6 +572,8 @@ func _handle_landing(fall_speed: float) -> void:
 		var fall_distance := global_position.y - _air_peak_y
 		if fall_speed > 260.0:
 			_squash = clampf(fall_speed / 1400.0, 0.12, 0.3)
+			Audio.play("luna_aterrissagem_pesada" if fall_speed > 650.0
+				else "luna_aterrissagem_leve", global_position)
 		if not dead and fall_distance > STUN_FALL_DISTANCE and fall_speed > 700.0:
 			_apply_stun()
 		elif not dead and fall_speed > 500.0:
@@ -585,6 +600,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 					in_water = false
 					_water_exit_cooldown = 0.35
 					velocity.y = -680.0
+					Audio.play("luna_sair_agua", global_position)
 				else:
 					velocity.y = -270.0  # braçada para subir
 		elif _near_ladder() and via_up:
@@ -613,6 +629,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 			_request_facing(1 if direction > 0.0 else -1, true)
 		dash_timer = DASH_TIME
 		dash_cooldown_timer = DASH_COOLDOWN
+		Audio.play("luna_dash", global_position)
 		_ghost_timer = 0.0
 		_squash = -0.22
 		_play_state("dash")
@@ -700,9 +717,13 @@ func _update_blocking(locked: bool) -> void:
 
 
 func _update_crouch(locked: bool) -> void:
+	var was_crouching := crouching
 	crouching = not locked and is_on_floor() and not climbing and not in_water \
 		and not blocking and attack_timer <= 0.0 \
 		and Input.is_action_pressed("crouch")
+	if crouching != was_crouching and is_on_floor():
+		Audio.play("luna_agachar" if crouching else "luna_levantar",
+			global_position)
 	# Hitbox/colisão menor agachada.
 	var target_height := 48.0 if crouching else 84.0
 	if absf(_capsule.height - target_height) > 0.1:
@@ -865,6 +886,7 @@ func equip_weapon(which: int) -> void:
 		_equip_anim = weapon_key(which) + "__draw"
 		_equip_anim_timer = _anim_duration(_equip_anim)
 		_face_toward_aim()
+		Audio.play("arma_%s_sacar" % weapon_key(which), global_position)
 		notify.emit("%s equipada — clique atira, R recarrega, F soco"
 			% weapon_stats(which)["name"])
 	else:
@@ -872,6 +894,7 @@ func equip_weapon(which: int) -> void:
 		visual_weapon = old
 		_equip_anim = weapon_key(old) + "__holster"
 		_equip_anim_timer = _anim_duration(_equip_anim)
+		Audio.play("arma_%s_guardar" % weapon_key(old), global_position)
 		notify.emit("Desarmada — clique: soco/soco/chute")
 
 
@@ -889,6 +912,7 @@ func unlock_weapon(id: int) -> void:
 	_cancel_reload()
 	_equip_anim = weapon_key(id) + "__pickup"
 	_equip_anim_timer = _anim_duration(_equip_anim)
+	Audio.play("item_desbloqueio_arma", global_position)
 	notify.emit("%s desbloquead%s!" % [stats["name"], stats["gender"]])
 
 
@@ -911,17 +935,21 @@ func add_ammo(amount: int, announce: bool = false, weapon_id: int = -1) -> void:
 		id = 1
 	reserves[id] += amount
 	if announce:
+		Audio.play("item_pegar_municao", global_position)
 		notify.emit("+%d munição" % amount)
 
 
 func add_heal(amount: int) -> void:
 	health = mini(MAX_HEALTH, health + amount)
+	Audio.play("item_kit_medico" if amount >= 50 else "item_bandagem",
+		global_position)
 	notify.emit("+%d de vida" % amount)
 	_spawn_impact(global_position + Vector2(0, -110),
 		Color(0.55, 1.0, 0.7))
 
 
 func _apply_chest(chest: Node) -> void:
+	Audio.play("item_bau_abrir", chest.global_position)
 	var kind := str(chest.get_meta("kind")) if chest.has_meta("kind") else "essence"
 	match kind:
 		"weapon":
@@ -956,6 +984,7 @@ func try_fire() -> bool:
 		# Clique seco + pose dry_fire do pacote (sem metralhar aviso).
 		fire_timer = 0.3
 		dry_fires += 1
+		Audio.play("arma_%s_clique_seco" % weapon_key(id), global_position)
 		_dry_anim_timer = 0.35
 		_aim_hold_timer = AIM_HOLD_TIME
 		_face_toward_aim()
@@ -1016,6 +1045,13 @@ func try_fire() -> bool:
 		casing.eject(global_position + _texture_point(eject_pt), facing)
 	if is_on_floor():
 		velocity.x -= dir.x * clampf(float(stats["damage"]) * 3.0, 30.0, 110.0)
+	Audio.play("arma_%s_tiro" % weapon_key(id), global_position)
+	if weapon_key(id) == "besta":
+		Audio.play("arma_besta_virote", global_position)
+	elif weapon_key(id) == "espingarda":
+		Audio.play("arma_espingarda_cartucho", global_position)
+	else:
+		Audio.play("arma_%s_capsula" % weapon_key(id), global_position)
 	_screen_shake_small()
 	return true
 
@@ -1058,6 +1094,7 @@ func start_reload() -> bool:
 		return false
 	_equip_anim_timer = 0.0
 	reload_timer = float(stats["reload"])
+	Audio.play("arma_%s_recarga" % weapon_key(id), global_position)
 	_reload_weapon = id
 	_aim_hold_timer = 0.0
 	_reload_pending = true
@@ -1117,6 +1154,10 @@ func _start_attack() -> void:
 	if is_on_floor():
 		velocity.x += float(facing) * (150.0 if combo_index < 2 else 190.0)
 	_play_state("kick" if combo_index == 2 else "punch")
+	Audio.play("combate_chute_ar" if combo_index == 2
+		else "combate_soco_ar", global_position)
+	Audio.play("luna_esforco_chute" if combo_index == 2
+		else "luna_esforco_soco", global_position)
 	combo_index = (combo_index + 1) % 3
 
 
@@ -1138,6 +1179,8 @@ func _apply_melee_hit() -> void:
 				and absf(rel.y) <= MELEE_HEIGHT:
 			enemy.take_damage(COMBO_DAMAGE[idx],
 				Vector2(float(facing) * COMBO_KNOCKBACK[idx], -0.25 if idx < 2 else -0.55))
+			Audio.play("combate_chute_impacto" if idx == 2
+				else "combate_soco_impacto", enemy.global_position)
 			_spawn_impact(enemy.global_position + Vector2(0, -92), Color(1.0, 0.92, 0.65))
 			if idx == 2:
 				_screen_shake()
@@ -1150,6 +1193,7 @@ func take_damage(amount: int, from_position: Vector2, source: Node = null) -> vo
 	if blocking and parry_window_timer > 0.0:
 		parry_window_timer = 0.0
 		_parry_timer = 0.30
+		Audio.play("combate_parry", global_position)
 		invincible_timer = 0.5
 		_play_state("parry")
 		var attacker := source
@@ -1164,6 +1208,7 @@ func take_damage(amount: int, from_position: Vector2, source: Node = null) -> vo
 	if knock == 0.0:
 		knock = -float(facing)
 	if blocking:
+		Audio.play("combate_block", global_position)
 		# Defendido: -70% de dano, empurrão fraco, sem hurt/stun.
 		health -= maxi(1, int(round(float(amount) * BLOCK_DAMAGE_FACTOR)))
 		invincible_timer = 0.6
@@ -1172,6 +1217,7 @@ func take_damage(amount: int, from_position: Vector2, source: Node = null) -> vo
 			_die()
 		return
 	health -= amount
+	Audio.play("luna_dor", global_position)
 	invincible_timer = INVINCIBLE_TIME
 	hurt_timer = 0.40
 	_cancel_reload()
@@ -1225,6 +1271,7 @@ func _die() -> void:
 	interact_timer = 0.0
 	_interact_pending = false
 	_play_state("death")
+	Audio.play("luna_morte", global_position)
 	died.emit()
 
 
@@ -1239,6 +1286,7 @@ func play_victory() -> void:
 
 func add_essence(amount: int) -> void:
 	essence += amount
+	Audio.play("item_pegar_essencia", global_position)
 
 
 func respawn(at_position: Vector2) -> void:
@@ -1256,6 +1304,7 @@ func respawn(at_position: Vector2) -> void:
 	hurt_timer = 0.0
 	land_timer = 0.0
 	revive_timer = 1.0  # revive do pacote dura 1,0s
+	Audio.play("luna_reviver", global_position)
 	invincible_timer = 1.3
 	sprite.modulate = Color.WHITE
 	_play_state("revive")
@@ -1471,3 +1520,34 @@ func _screen_shake() -> void:
 		tween.tween_property(cam, "offset",
 			Vector2(randf_range(-5, 5), randf_range(-4, 4)), 0.03)
 	tween.tween_property(cam, "offset", Vector2.ZERO, 0.05)
+
+# Passos/escalada/braçadas por temporizador (áudio do pacote):
+# intervalo conforme velocidade; superfície padrão asfalto/concreto.
+var _step_timer := 0.0
+
+
+func _update_audio_steps(delta: float, direction: float) -> void:
+	if dead:
+		return
+	_step_timer -= delta
+	if _step_timer > 0.0:
+		return
+	if climbing:
+		if Input.get_axis("move_up", "move_down") != 0.0:
+			Audio.play("luna_escalar", global_position)
+			_step_timer = 0.42
+	elif in_water:
+		if direction != 0.0 or Input.get_axis(
+				"move_up", "move_down") != 0.0:
+			Audio.play("luna_nadar", global_position)
+			_step_timer = 0.55
+	elif is_on_floor() and direction != 0.0 and dash_timer <= 0.0:
+		if crouching:
+			Audio.play("luna_passo_asfalto", global_position, -6.0)
+			_step_timer = 0.55
+		elif Input.is_action_pressed("walk"):
+			Audio.play("luna_passo_asfalto", global_position)
+			_step_timer = 0.48
+		else:
+			Audio.play("luna_corrida_asfalto", global_position)
+			_step_timer = 0.33

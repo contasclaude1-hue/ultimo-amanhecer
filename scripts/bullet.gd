@@ -73,12 +73,15 @@ func _resolve_hit(collider: Object, normal: Vector2) -> void:
 	if enemy != null and enemy.has_method("take_damage") \
 			and not enemy.get("dead"):
 		hit_headshot = global_position.y < enemy.global_position.y - 128.0
+		Audio.play("arma_impacto_zumbi", global_position)
 		enemy.take_damage(damage, velocity.normalized() * 1.25)
 		_spawn_impact(Color(0.75, 0.2, 0.16), Color(0.5, 1.0, 0.75),
 			-normal, 16)
 	else:
 		# Parede/chão: faísca laranja + poeira (mais poeira no chão).
 		var floor_hit := normal.y < -0.5
+		Audio.play("arma_impacto_terra" if floor_hit
+			else "arma_impacto_concreto", global_position)
 		_spawn_impact(Color(1.0, 0.72, 0.3),
 			Color(0.72, 0.62, 0.5) if floor_hit else Color(0.6, 0.55, 0.5),
 			normal, 18 if floor_hit else 13)
