@@ -1,9 +1,11 @@
 extends Node2D
-## Fase de teste — sistema de armas da Luna — ruínas ao amanhecer.
-## Cenário montado por código: parallax, plataformas, escada (x≈620),
-## piscina no buraco do chão (x1300-1450) e baús: essência (x=360),
-## pistola (x=820, após a escada e antes do 1º zumbi) e munição
-## (x=1700 e x=2700).
+## Fase de teste — arsenal completo da Luna — ruínas ao amanhecer.
+## Cenário por código: parallax, plataformas, escada (x≈620),
+## piscina (x1300-1450), placas de tutorial do pacote e baús com
+## arte do pacote: essência x=360, 7 armas na ordem do pacote
+## (pistola 820, submetralhadora 1120, espingarda 1550, rifle de
+## assalto 2050, rifle de precisão 2320, besta 2820, improvisada
+## 3050) e munição x=1700/2700.
 
 const GROUND_COLOR := Color(0.23, 0.18, 0.16)
 const PLATFORM_COLOR := Color(0.32, 0.25, 0.21)
@@ -11,9 +13,20 @@ const PLATFORM_TOP := Color(0.45, 0.5, 0.3)
 const LADDER_RECT := Rect2(596, 520, 48, 120)
 const WATER_RECT := Rect2(1305, 652, 140, 208)
 const CHEST_POS := Vector2(360, 640)
-const PISTOL_CHEST_POS := Vector2(820, 640)
 const AMMO_CHEST_POS := [Vector2(1700, 640), Vector2(2700, 640)]
-const PistolScript := preload("res://scripts/pistol.gd")
+const WeaponData := preload("res://scripts/weapon_data.gd")
+# Baús de arma na ordem de desbloqueio do pacote, espaçados pelo
+# mapa e alcançáveis no chão (sem bloquear o caminho).
+const WEAPON_CHESTS := [[1, 820], [2, 1120], [3, 1550], [4, 2050],
+	[5, 2320], [6, 2820], [7, 3050]]
+# Placas de tutorial do pacote: [arquivo, x, texto]
+const SIGNS := [
+	["movimento", 240, "A/D mover"], ["pulo", 500, "Espaço pular"],
+	["interagir", 730, "E interagir"], ["mira", 905, "Mouse mira"],
+	["ataque", 1025, "Clique atira"],
+	["corpo_a_corpo", 1480, "F soco/chute"],
+	["recarga", 1780, "R recarrega"], ["cura", 2200, "Bandagem cura"],
+]
 
 
 func _ready() -> void:
@@ -107,6 +120,7 @@ func _build_level() -> void:
 	_build_ladder()
 	_build_water()
 	_build_chests()
+	_build_signs()
 
 
 func _add_platform(rect: Rect2, color: Color) -> void:
@@ -208,24 +222,28 @@ func _build_water() -> void:
 
 
 var chest_node: Node2D
-var chest_lid: Polygon2D
 var chest_prompt: Label
 var chest_opened := false
-var chests: Array = []  # {node, lid, prompt, kind, pos, opened}
+var chests: Array = []  # {node, sprite, prompt, kind, pos, opened, ...}
 
 
 func _build_chests() -> void:
-	_make_chest("essence", CHEST_POS, Color(0.42, 0.28, 0.16),
-		Color(0.52, 0.35, 0.2), "[E] abrir o baú")
-	_make_chest("pistol", PISTOL_CHEST_POS, Color(0.24, 0.27, 0.3),
-		Color(0.34, 0.38, 0.42), "[E] abrir o baú de arma")
+	_make_chest("essence", 0, CHEST_POS, "[E] abrir o baú")
+	for entry in WEAPON_CHESTS:
+		_make_chest("weapon", entry[0], Vector2(entry[1], 640),
+			"[E] abrir o baú de arma")
 	for pos in AMMO_CHEST_POS:
-		_make_chest("ammo", pos, Color(0.3, 0.38, 0.2),
-			Color(0.4, 0.49, 0.27), "[E] abrir o baú de munição")
+		_make_chest("ammo", 0, pos, "[E] abrir o baú de munição")
 
 
-func _make_chest(kind: String, pos: Vector2, body_color: Color,
-		lid_color: Color, prompt_text: String) -> void:
+func _chest_texture(kind: String, state: String) -> Texture2D:
+	var name := "arma" if kind == "weapon" else \
+		("municao" if kind == "ammo" else "essencia")
+	return load("res://assets/itens/item_bau_%s_%s.png" % [name, state])
+
+
+func _make_chest(kind: String, weapon_id: int, pos: Vector2,
+		prompt_text: String) -> void:
 	var node := Node2D.new()
 	node.name = "Chest_" + kind + "_" + str(int(pos.x))
 	node.position = pos
@@ -233,58 +251,61 @@ func _make_chest(kind: String, pos: Vector2, body_color: Color,
 	node.add_to_group("chest")
 	node.set_meta("opened", false)
 	node.set_meta("kind", kind)
+	if weapon_id > 0:
+		node.set_meta("weapon_id", weapon_id)
 	add_child(node)
-	var body := Polygon2D.new()
-	body.polygon = PackedVector2Array([Vector2(-34, -34), Vector2(34, -34),
-		Vector2(34, 0), Vector2(-34, 0)])
-	body.color = body_color
-	node.add_child(body)
-	var lid := Polygon2D.new()
-	lid.polygon = PackedVector2Array([Vector2(-37, -50), Vector2(37, -50),
-		Vector2(34, -34), Vector2(-34, -34)])
-	lid.color = lid_color
-	node.add_child(lid)
-	var band := Polygon2D.new()
-	band.polygon = PackedVector2Array([Vector2(-6, -50), Vector2(6, -50),
-		Vector2(6, 0), Vector2(-6, 0)])
-	band.color = Color(0.18, 0.16, 0.15)
-	node.add_child(band)
-	var lock := Polygon2D.new()
-	lock.polygon = PackedVector2Array([Vector2(-7, -38), Vector2(7, -38),
-		Vector2(7, -24), Vector2(-7, -24)])
-	lock.color = Color(0.95, 0.78, 0.3)
-	node.add_child(lock)
-	var icon_node: Node2D = null
-	# Ícone distinto flutuando sobre o baú (arma / munição / essência).
-	if kind == "pistol":
-		var icon := Node2D.new()
-		icon.set_script(PistolScript)
-		icon.show_fingers = false
-		icon.position = Vector2(-14, -72)
-		icon.scale = Vector2.ONE * 1.3  # ícone ~33px, legível sem exagero
-		node.add_child(icon)
-		icon_node = icon
-		_sign("Baú de arma", pos + Vector2(-44, -122))
+	# Baú do pacote (fechado -> abrindo -> aberto), base no chão.
+	var spr := Sprite2D.new()
+	spr.texture = _chest_texture(kind, "fechado")
+	spr.offset = Vector2(0, -176)
+	spr.scale = Vector2.ONE * 0.32
+	node.add_child(spr)
+	var icon_node: Sprite2D = null
+	if kind == "weapon":
+		var key: String = WeaponData.ORDER[weapon_id - 1]
+		icon_node = Sprite2D.new()
+		icon_node.texture = load("res://assets/icones/icone_%s.png" % key)
+		icon_node.position = Vector2(0, -92)
+		icon_node.scale = Vector2.ONE * 0.5
+		node.add_child(icon_node)
+		_sign(str(WeaponData.STATS[key]["name"]), pos + Vector2(-52, -148))
 	elif kind == "ammo":
-		for i in 3:
-			var bx := -16.0 + float(i) * 16.0
-			var bullet_icon := Polygon2D.new()
-			bullet_icon.polygon = PackedVector2Array([
-				Vector2(bx - 4, -66), Vector2(bx, -80), Vector2(bx + 4, -66),
-				Vector2(bx + 4, -56), Vector2(bx - 4, -56)])
-			bullet_icon.color = Color(0.92, 0.68, 0.27)
-			bullet_icon.z_index = 2
-			node.add_child(bullet_icon)
-		_sign("Munição", pos + Vector2(-34, -122))
-	var prompt := _sign(prompt_text, pos + Vector2(-72, -100))
+		icon_node = Sprite2D.new()
+		icon_node.texture = load(
+			"res://assets/icones/icone_caixa_municao.png")
+		icon_node.position = Vector2(0, -92)
+		icon_node.scale = Vector2.ONE * 0.5
+		node.add_child(icon_node)
+		_sign("Munição", pos + Vector2(-34, -148))
+	elif kind == "essence":
+		icon_node = Sprite2D.new()
+		icon_node.texture = load("res://assets/icones/icone_essencia.png")
+		icon_node.position = Vector2(0, -92)
+		icon_node.scale = Vector2.ONE * 0.5
+		node.add_child(icon_node)
+		_sign("Essência", pos + Vector2(-38, -148))
+	var prompt := _sign(prompt_text, pos + Vector2(-72, -122))
 	prompt.visible = false
-	chests.append({"node": node, "lid": lid, "prompt": prompt,
-		"kind": kind, "pos": pos, "opened": false, "lid_color": lid_color,
-		"icon": icon_node})
+	chests.append({"node": node, "sprite": spr, "prompt": prompt,
+		"kind": kind, "pos": pos, "opened": false, "icon": icon_node,
+		"open_timer": 0.0})
 	if kind == "essence":
 		chest_node = node
-		chest_lid = lid
 		chest_prompt = prompt
+
+
+func _build_signs() -> void:
+	# Placas pictograma do pacote + texto curto da tecla.
+	for entry in SIGNS:
+		var spr := Sprite2D.new()
+		spr.texture = load(
+			"res://assets/itens/item_placa_%s_estatico.png" % entry[0])
+		spr.offset = Vector2(0, -176)
+		spr.scale = Vector2.ONE * 0.34
+		spr.position = Vector2(entry[1], 666)
+		spr.z_index = 0
+		add_child(spr)
+		_sign(entry[2], Vector2(entry[1] - 42, 552))
 
 
 # ---------- zumbis, HUD, morte/respawn, vitória ----------
@@ -297,7 +318,7 @@ var health_bar: ColorRect
 var essence_label: Label
 var weapon_label: Label
 var weapon_hint: Label
-var weapon_icon: Node2D
+var weapon_icon: TextureRect
 var toast_label: Label
 var _toast_timer := 0.0
 var death_label: Label
@@ -362,24 +383,24 @@ func _build_hud() -> void:
 	# Painel da arma (canto inferior direito): ícone + pente/reserva.
 	var panel := ColorRect.new()
 	panel.color = Color(0, 0, 0, 0.5)
-	panel.position = Vector2(948, 624)
-	panel.size = Vector2(308, 80)
+	panel.position = Vector2(892, 624)
+	panel.size = Vector2(364, 80)
 	hud.add_child(panel)
-	weapon_icon = Node2D.new()
-	weapon_icon.set_script(PistolScript)
-	weapon_icon.show_fingers = false
-	weapon_icon.position = Vector2(972, 664)
-	weapon_icon.scale = Vector2.ONE * 1.45  # ícone ~36px no painel
+	weapon_icon = TextureRect.new()
+	weapon_icon.position = Vector2(902, 630)
+	weapon_icon.size = Vector2(68, 68)
+	weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hud.add_child(weapon_icon)
 	weapon_label = Label.new()
-	weapon_label.position = Vector2(1040, 632)
-	weapon_label.add_theme_font_size_override("font_size", 30)
+	weapon_label.position = Vector2(976, 634)
+	weapon_label.add_theme_font_size_override("font_size", 21)
 	weapon_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
 	weapon_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	weapon_label.text = "Desarmada"
 	hud.add_child(weapon_label)
 	weapon_hint = Label.new()
-	weapon_hint.position = Vector2(1040, 670)
+	weapon_hint.position = Vector2(976, 668)
 	weapon_hint.add_theme_font_size_override("font_size", 15)
 	weapon_hint.add_theme_color_override("font_color", Color(1, 0.88, 0.5))
 	weapon_hint.text = "clique: soco/soco/chute"
@@ -448,30 +469,39 @@ func _process(delta: float) -> void:
 	if is_instance_valid(player) and health_bar:
 		health_bar.size.x = BAR_WIDTH * clampf(float(player.health) / float(player.MAX_HEALTH), 0.0, 1.0)
 		essence_label.text = "Essência: %d" % player.essence
-		if player.current_weapon == 1:
-			weapon_icon.visible = true
-			weapon_label.text = "Pistola  %d / %d" % [player.ammo_mag, player.ammo_reserve]
+		var wid: int = player.current_weapon
+		if wid > 0:
+			var key: String = WeaponData.ORDER[wid - 1]
+			weapon_icon.texture = load(
+				"res://assets/icones/icone_%s.png" % key)
+			weapon_icon.modulate.a = 1.0
+			weapon_label.text = "%s  %d / %d" % [
+				WeaponData.STATS[key]["name"],
+				player.mags[wid], player.reserves[wid]]
 			if player.reload_timer > 0.0:
 				weapon_hint.text = "recarregando..."
-			elif player.ammo_mag <= 0:
-				weapon_hint.text = "[R] recarregar" if player.ammo_reserve > 0 else "sem munição!"
+			elif player.mags[wid] <= 0:
+				weapon_hint.text = "[R] recarregar" \
+					if player.reserves[wid] > 0 else "sem munição!"
 			else:
-				weapon_hint.text = "clique atira • F soco • R recarrega • 1 guarda"
-		elif player.has_pistol:
-			weapon_icon.visible = true
-			weapon_icon.modulate.a = 0.35
+				weapon_hint.text = "clique atira • F soco • R recarrega"
+		elif player.has_any_weapon():
+			weapon_icon.texture = null
 			weapon_label.text = "Desarmada"
-			weapon_hint.text = "[2] pistola (%d / %d)" % [player.ammo_mag, player.ammo_reserve]
+			weapon_hint.text = "1-8 / roda: trocar de arma"
 		else:
-			weapon_icon.visible = false
+			weapon_icon.texture = null
 			weapon_label.text = "Desarmada"
 			weapon_hint.text = "clique: soco/soco/chute"
-		if player.current_weapon == 1:
-			weapon_icon.modulate.a = 1.0
 	if is_instance_valid(player):
 		for chest in chests:
 			chest.prompt.visible = not chest.opened \
 				and player.global_position.distance_to(chest.pos) < 95.0
+			if chest.open_timer > 0.0:
+				chest.open_timer -= delta
+				if chest.open_timer <= 0.0:
+					chest.sprite.texture = _chest_texture(
+						chest.kind, "aberto")
 
 
 func _on_player_died() -> void:
@@ -488,12 +518,29 @@ func _on_player_interacted(node: Node) -> void:
 	for chest in chests:
 		if chest.node == node:
 			chest.opened = true
-			chest.lid.color = chest.lid_color.darkened(0.35)
-			chest.lid.position = Vector2(-16, -10)
-			chest.lid.rotation = -0.55
+			chest.sprite.texture = _chest_texture(chest.kind, "abrindo")
+			chest.open_timer = 0.45
 			chest.prompt.visible = false
 			if chest.icon:
 				chest.icon.visible = false
+			# Luz do baú do pacote ao abrir.
+			var light := AnimatedSprite2D.new()
+			var frames := SpriteFrames.new()
+			frames.remove_animation("default")
+			frames.add_animation("fx")
+			frames.set_animation_speed("fx", 5.0)
+			frames.set_animation_loop("fx", false)
+			for i in 2:
+				frames.add_frame("fx", load(
+					"res://assets/efeitos/arsenal/efeito_luz_bau_%02d.png" % i))
+			light.sprite_frames = frames
+			light.offset = Vector2(0, -176)
+			light.scale = Vector2.ONE * 0.5
+			light.position = chest.pos
+			light.z_index = 2
+			add_child(light)
+			light.play("fx")
+			get_tree().create_timer(0.6).timeout.connect(light.queue_free)
 			if chest.kind == "essence":
 				chest_opened = true
 

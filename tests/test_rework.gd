@@ -266,7 +266,7 @@ func _test_reload_pistola() -> void:
 	player.velocity = Vector2.ZERO
 	await tap("reload")
 	await frames(10)
-	check(sprite.animation == "reload", "R usa anim reload (%s)" % sprite.animation)
+	check(sprite.animation == "pistola__reload", "R usa anim reload (%s)" % sprite.animation)
 	await frames(80)
 	check(player.ammo_mag == 12 and player.ammo_reserve == 17,
 		"recarga repoe pente 5->12, reserva 24->17 (%d/%d)"

@@ -350,3 +350,72 @@
   comum); spawn dos tipos novos reusa os mesmos 3 desenhos nos dois
   modos; números dos especiais são a sugestão do pacote, não balanceamento
   aprovado; sem som; cenário continua simples.
+
+## 15/12/2026 — Arsenal completo integrado (pacote do ChatGPT)
+- Pacote Luna-Arsenal-Completo integrado: 456 sprites da Luna armada
+  (7 armas, 66 poses/arma; submetralhadora 60 sem fire_*), 29 itens/
+  placas, 43 efeitos, 20 ícones HUD copiados p/ assets/sprites/armas/,
+  assets/itens/, assets/icones/, assets/efeitos/arsenal/ (folhas
+  originais/referências/prévias NÃO copiadas). Tabela gerada dos
+  animacoes.json + pontos_visuais.json por tools/gerar_weapon_data.py
+  em scripts/weapon_data.gd; sprites armados carregados sob demanda
+  por arma. Mesma escala 0,47/pivô da Luna desarmada (figura armada
+  ~174px vs ~169px desarmada, pés no chão, sem salto ao trocar) —
+  pacote sugeria 0,5, que deixaria a Luna armada maior que a desarmada.
+- Pistola desenhada por código REMOVIDA por completo (scripts/pistol.gd
+  deletado, sem overlay/âncora de mão): Luna armada = sprites do pacote
+  com a arma desenhada no corpo. Estados ligados por arma: pickup,
+  draw, holster, idle, walk, run, aim_* (5 direções pela mira do mouse,
+  até ~80°), fire_* no tiro, reload (esticado p/ o tempo da arma),
+  dry_fire, jump, fall, land, dash, crouch_hold, hurt, death, revive,
+  punch/kick (F armado; arma visível na outra mão, conferido em
+  montage). Sem arte armada (climb, swim, block, parry, stun, interact,
+  victory, crouch_walk) usa a arte desarmada. Submetralhadora sem
+  fire_*: mantém aim_* + clarão (pedir as 5 poses ao ChatGPT).
+- Baús com arte do pacote (fechado→abrindo→aberto + luz), prompt [E],
+  pickup ao desbloquear e mensagem "<Arma> desbloqueada/o!": pistola
+  x820, submetralhadora x1120, espingarda x1550, rifle de assalto
+  x2050, rifle de precisão x2320, besta x2820, improvisada x3050;
+  essência x360; munição x1700/2700 (munição da arma atual). Placas de
+  tutorial do pacote: movimento x240, pulo x500, interagir x730, mira
+  x905, ataque x1025, corpo a corpo x1480, recarga x1780, cura x2200.
+- Troca: 1=desarmada, 2-8=armas na ordem do pacote (só desbloqueadas),
+  roda do mouse cicla; draw/holster animados. Munição por arma
+  (pente/reserva separados). HUD: ícone do pacote + nome + pente/reserva.
+- Números NOSSOS (pacote sem gameplay): pistola dano 15 semi 0,25s
+  pente 12 recarga 1,2s; submetralhadora 7 auto 0,09s pente 30 recarga
+  1,6s dispersão leve; espingarda 6 projéteis ×6 dispersão pente 6
+  recarga 2,2s cooldown 0,9s; rifle de assalto 10 auto 0,13s pente 30
+  recarga 1,8s; rifle de precisão 45 semi 1,1s pente 5 recarga 2,4s
+  bala 2400px/s; besta 30 semi 0,8s pente 1 recarga 1,4s virote
+  900px/s visível sem clarão/cápsula; improvisada 20 semi 0,45s pente 4
+  recarga 2,0s dispersão alta. Desbloqueio: pente cheio + reserva
+  (24/60/18/60/15/12/12). Bala sai do ponto do cano do pacote;
+  clarão/fumaça/cápsula/cartucho/rastro/impactos do pacote.
+- Drops: zumbi morto 60% caixa de munição da arma equipada (visual por
+  arma), essência como antes, cura rara nova: bandagem +25 (12%) ou
+  kit médico +50 (4%), coleta ao passar.
+- Testes headless: importação OK; cena principal 300 frames sem erros;
+  novo test_armas ALL PASS (52 checks: 10 baús, desbloqueio pistola/
+  submetralhadora/espingarda nos baús, teclas 1-8, roda, mira cima,
+  semi/auto, espingarda multi-projétil, besta virote 900px/s sem
+  cápsula, recarga/cancela com dano, clique seco dry_fire, baú de
+  munição da arma atual, drop de zumbi coletado, bandagem +25, F
+  armado, combo desarmado, vitória 9 zumbis); test_zumbis (40),
+  test_combo (9), test_rework (58), test_melhorias (10) ALL PASS.
+  Física de movimento e números dos zumbis intactos.
+- Vídeo do roteiro de testes (Movie Maker 60fps, 3472 quadros,
+  57,9s, 1280x720): goal files/roteiro-testes-arsenal.mp4 — combo
+  desarmado, baú da pistola (pickup), mira nas 5 direções atirando,
+  matar zumbi + coletar drop, recarga, clique seco, as 7 armas
+  desbloqueadas nos baús e atirando, baú de munição, troca 1-8.
+  Quadros inspecionados (zoom mão/arma, HUD).
+- Build somente Windows: ultimo-amanhecer-arsenal-windows.zip
+  (92 MB; exe 144 MB PE32+ x86-64 + LEIA-ME com armas/comandos/baús).
+- Limitações honestas/pedir ao ChatGPT: fire_* da submetralhadora (5
+  poses); sem PNG de arma solta/pente no pacote (não faz falta: arma é
+  desenhada no corpo e HUD usa retratos); pontos de cano/ejeção do
+  pacote são aproximações (besta nem tinha ponto: estimado da arte);
+  arte gerada por IA pode variar dedos/arma entre poses; sem som;
+  cenário continua simples. Física de movimento e números dos zumbis
+  NÃO foram alterados.

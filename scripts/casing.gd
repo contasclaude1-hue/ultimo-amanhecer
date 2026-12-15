@@ -6,11 +6,30 @@ var velocity := Vector2.ZERO
 var spin := 0.0
 var age := 0.0
 var resting := false
+var kind := "capsula"  # "capsula" ou "cartucho" (espingarda)
+var _sprite: AnimatedSprite2D
 
 
 func _ready() -> void:
 	add_to_group("casing")
 	z_index = 4
+	_sprite = AnimatedSprite2D.new()
+	var frames := SpriteFrames.new()
+	frames.remove_animation("default")
+	frames.add_animation("fx")
+	frames.set_animation_speed("fx", 14.0)
+	frames.set_animation_loop("fx", true)
+	if kind == "cartucho":
+		frames.add_frame("fx", load(
+			"res://assets/efeitos/arsenal/efeito_cartucho_espingarda_00.png"))
+	else:
+		for i in 4:
+			frames.add_frame("fx", load(
+				"res://assets/efeitos/arsenal/efeito_capsula_%02d.png" % i))
+	_sprite.sprite_frames = frames
+	_sprite.scale = Vector2.ONE * 0.32
+	add_child(_sprite)
+	_sprite.play("fx")
 
 
 func eject(from: Vector2, side: int) -> void:
@@ -49,14 +68,3 @@ func _physics_process(delta: float) -> void:
 				rotation = roundf(rotation / (PI / 2.0)) * (PI / 2.0)
 	global_position = next
 	rotation += spin * delta
-
-
-func _draw() -> void:
-	# Latão com base mais escura.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-1.6, -3.2), Vector2(1.6, -3.2), Vector2(1.6, 3.2),
-		Vector2(-1.6, 3.2)]), Color(0.88, 0.64, 0.24))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-1.6, 1.8), Vector2(1.6, 1.8), Vector2(1.6, 3.2),
-		Vector2(-1.6, 3.2)]), Color(0.62, 0.42, 0.16))
-	draw_line(Vector2(-0.6, -3.2), Vector2(-0.6, 3.2), Color(1.0, 0.85, 0.45), 1.2)

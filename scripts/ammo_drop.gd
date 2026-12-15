@@ -4,6 +4,8 @@ extends Node2D
 ## (+12 de reserva), some após ~20s (piscando nos últimos 3s).
 
 var amount := 12
+var weapon_id := 1
+const WeaponData := preload("res://scripts/weapon_data.gd")
 var age := 0.0
 var lifetime := 20.0
 var player: Node2D = null
@@ -24,6 +26,20 @@ func _ready() -> void:
 	_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.45))
 	_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	add_child(_label)
+	# Caixa de munição da arma (arte do pacote) + brilho atrás.
+	var key: String = WeaponData.ORDER[clampi(weapon_id, 1, 7) - 1]
+	var glow := Sprite2D.new()
+	glow.texture = load(
+		"res://assets/efeitos/arsenal/efeito_brilho_drop_00.png")
+	glow.offset = Vector2(0, -176)
+	glow.scale = Vector2.ONE * 0.55
+	glow.z_index = -1
+	add_child(glow)
+	var box := Sprite2D.new()
+	box.texture = load("res://assets/itens/item_municao_%s_drop.png" % key)
+	box.offset = Vector2(0, -176)
+	box.scale = Vector2.ONE * 0.42
+	add_child(box)
 
 
 func _physics_process(delta: float) -> void:
@@ -41,33 +57,7 @@ func _physics_process(delta: float) -> void:
 		if global_position.distance_to(target) < 52.0:
 			collected = true
 			if player.has_method("add_ammo"):
-				player.add_ammo(amount, true)
+				player.add_ammo(amount, true, weapon_id)
 			queue_free()
 			return
-	queue_redraw()
-
-
-func _draw() -> void:
-	var pulse := 1.0 + 0.18 * sin(age * 5.0)
-	# Brilho atrás da caixa.
-	draw_circle(Vector2(0, -12), 30.0 * pulse, Color(1.0, 0.8, 0.3, 0.16))
-	draw_circle(Vector2(0, -12), 20.0 * pulse, Color(1.0, 0.85, 0.4, 0.14))
-	# Caixa militar verde-oliva.
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-19, -26), Vector2(19, -26), Vector2(19, 2),
-		Vector2(-19, 2)]), Color(0.3, 0.38, 0.2))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-21, -31), Vector2(21, -31), Vector2(19, -26),
-		Vector2(-19, -26)]), Color(0.38, 0.47, 0.26))
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(-19, -12), Vector2(19, -12), Vector2(19, -8),
-		Vector2(-19, -8)]), Color(0.2, 0.26, 0.13))
-	# Três balas de latão na frente.
-	for i in 3:
-		var x := -11.0 + float(i) * 11.0
-		draw_colored_polygon(PackedVector2Array([
-			Vector2(x - 3, -20), Vector2(x, -25), Vector2(x + 3, -20),
-			Vector2(x + 3, -14), Vector2(x - 3, -14)]),
-			Color(0.9, 0.66, 0.26))
-		draw_line(Vector2(x - 1, -20), Vector2(x - 1, -14),
-			Color(1.0, 0.87, 0.5), 1.4)
+	

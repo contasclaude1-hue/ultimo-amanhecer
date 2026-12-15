@@ -13,6 +13,8 @@ extends CharacterBody2D
 const ZombieData := preload("res://scripts/zombie_data.gd")
 const EssenceScript := preload("res://scripts/essence.gd")
 const AmmoDropScript := preload("res://scripts/ammo_drop.gd")
+const HealDropScript := preload("res://scripts/heal_drop.gd")
+const WeaponData := preload("res://scripts/weapon_data.gd")
 const SpitScript := preload("res://scripts/spit.gd")
 
 const GRAVITY := 2000.0
@@ -363,15 +365,30 @@ func _finish_death() -> void:
 	essence.set_script(EssenceScript)
 	essence.global_position = global_position + Vector2(0, -60)
 	get_parent().add_child(essence)
-	# Munição só dropa depois que a pistola foi desbloqueada.
-	if is_instance_valid(player) and player.get("has_pistol"):
+	# Munição (60%) da arma equipada/atual, visual do pacote por
+	# arma; só depois de desbloquear alguma arma.
+	if is_instance_valid(player) and player.has_any_weapon():
 		var roll := drop_roll_override if drop_roll_override >= 0.0 else randf()
 		if roll < AMMO_DROP_CHANCE:
+			var wid: int = player.current_weapon if player.current_weapon > 0 \
+				else player.highest_unlocked()
 			var drop := Node2D.new()
 			drop.set_script(AmmoDropScript)
-			drop.amount = AMMO_DROP_AMOUNT
+			drop.weapon_id = wid
+			drop.amount = int(WeaponData.STATS[
+				WeaponData.ORDER[wid - 1]]["drop_ammo"])
 			drop.global_position = global_position + Vector2(26, -34)
 			get_parent().add_child(drop)
+	# Cura rara: bandagem +25 (12%) ou kit médico +50 (4%).
+	if is_instance_valid(player) and not player.get("dead"):
+		var heal_roll := randf()
+		if heal_roll < 0.16:
+			var heal := Node2D.new()
+			heal.set_script(HealDropScript)
+			heal.kit = heal_roll < 0.04
+			heal.amount = 50 if heal.kit else 25
+			heal.global_position = global_position + Vector2(-30, -34)
+			get_parent().add_child(heal)
 	died.emit()
 	var tween := create_tween()
 	tween.tween_property(sprite, "modulate:a", 0.0, 0.6)

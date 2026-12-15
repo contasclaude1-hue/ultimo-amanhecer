@@ -1,11 +1,14 @@
 extends CharacterBody2D
-## Luna — movimentação precisa estilo Celeste + sistema de armas.
-## 25 animações carregadas por tabela (contagem/FPS/loop), mecânicas:
-## andar (Ctrl), correr, pular/cair/pousar, dash com rastro, agachar,
-## escalar escada, nadar, combo soco/soco/chute (clique desarmada ou
-## F armada), pistola de baú (teclas 1/2, clique atira no mouse,
-## R recarrega), defender/parry (botão direito), hurt, stun,
-## death/revive, interagir (E) e vitória. Sem magia/mana (15/12/2026).
+## Luna — movimentação precisa estilo Celeste + arsenal completo.
+## 25 animações desarmadas por tabela + 7 armas do pacote Arsenal
+## (sprites da Luna armada, arma desenhada no corpo — SEM overlay
+## por código; a pistola desenhada foi rejeitada e removida).
+## Teclas 1=desarmada, 2-8=armas na ordem do pacote, roda do mouse
+## cicla; clique atira mirando no mouse (pose aim_* de 5 direções),
+## F = soco/chute (poses armadas do pacote), R recarrega.
+## Estados sem arte armada (climb, swim, block, parry, stun,
+## interact, victory, crouch_walk) usam a arte desarmada.
+## Submetralhadora não tem fire_* no pacote: usa aim_* + clarão.
 
 signal died
 signal victory_started
@@ -33,15 +36,9 @@ const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.45
 
 const MAX_HEALTH := 100
-# Pistola (primeira arma; drops em baús, decisão do Maycon 15/12/2026).
-const PISTOL_DAMAGE := 15  # zumbi de 30 HP = 2 tiros
-const MAG_SIZE := 12
-const UNLOCK_RESERVE := 24  # reserva ao desbloquear no baú
-const AMMO_CHEST_AMOUNT := 24
-const FIRE_COOLDOWN := 0.25  # semiautomático: segurar não metralha
-const BULLET_SPEED := 1600.0
+# Arsenal: 7 armas em baús (ordem/números em weapon_data.gd).
+const WeaponData := preload("res://scripts/weapon_data.gd")
 const INVINCIBLE_TIME := 0.8
-const RELOAD_TIME := 1.2  # recarga da pistola (cancela com dano/dash)
 const PARRY_WINDOW := 0.18
 const BLOCK_DAMAGE_FACTOR := 0.30  # defender reduz 70% do dano
 const STUN_TIME := 1.2
@@ -93,58 +90,30 @@ const ANIMATIONS := {
 	"victory": [4, false, [15.0, 25.0, 50.0, 30.0]],
 }
 
-# Mão da frente (a que segura a pistola) em coordenadas do sprite
-# 512x448, por animação/quadro, conferida em zoom na arte do pacote.
-# A arma é ancorada aqui (não numa posição fixa), então acompanha o
-# punho no idle/walk/run/shoot/reload sem flutuar.
-const HAND_ANCHORS := {
-	"idle": [Vector2(326, 128), Vector2(324, 134), Vector2(322, 146),
-		Vector2(324, 140), Vector2(326, 132), Vector2(326, 126)],
-	"walk": [Vector2(356, 182), Vector2(338, 190), Vector2(326, 214),
-		Vector2(340, 186), Vector2(348, 182), Vector2(340, 190),
-		Vector2(328, 216), Vector2(352, 184)],
-	"run": [Vector2(334, 158), Vector2(340, 148), Vector2(350, 140),
-		Vector2(348, 146), Vector2(338, 142), Vector2(340, 148),
-		Vector2(352, 140), Vector2(356, 138)],
-	"shoot": [Vector2(312, 140), Vector2(364, 132), Vector2(318, 136),
-		Vector2(302, 190)],
-	"reload": [Vector2(272, 222), Vector2(296, 136), Vector2(298, 136),
-		Vector2(272, 222)],
-	"jump": [Vector2(305, 232), Vector2(312, 190), Vector2(340, 150),
-		Vector2(340, 145)],
-	"fall": [Vector2(335, 140), Vector2(340, 175), Vector2(350, 200),
-		Vector2(355, 220)],
-	"land": [Vector2(340, 215), Vector2(345, 215), Vector2(340, 205),
-		Vector2(330, 145)],
-	"dash": [Vector2(305, 232), Vector2(345, 180), Vector2(350, 150),
-		Vector2(355, 225)],
-	"crouch": [Vector2(340, 258), Vector2(335, 275), Vector2(330, 290),
-		Vector2(330, 295)],
-	"crouch_walk": [Vector2(335, 282), Vector2(330, 288),
-		Vector2(335, 282), Vector2(330, 288)],
-}
-# Ângulo do cano abaixado (graus abaixo da horizontal) por animação:
-# equipada sem mirar, a arma fica na mão em posição natural de porte,
-# não apontando para frente o tempo todo.
-const CARRY_ANGLE := {
-	"idle": 38.0, "walk": 64.0, "run": 28.0, "jump": 35.0,
-	"fall": 40.0, "land": 45.0, "dash": 22.0, "crouch": 48.0,
-	"crouch_walk": 52.0, "reload": 58.0,
-}
-const AIM_LIMIT_RAD := 0.96  # mira ±55° da horizontal (braço estendido)
+const AIM_LIMIT_RAD := 1.40  # mira até ~80° da horizontal (poses cima/baixo)
 const AIM_HOLD_TIME := 0.65  # segura a pose de mira após atirar
 
 const BulletScript := preload("res://scripts/bullet.gd")
-const PistolScript := preload("res://scripts/pistol.gd")
 const CasingScript := preload("res://scripts/casing.gd")
 
 var health := MAX_HEALTH
 var essence := 0
-# Armas: começa desarmada; pistola desbloqueia no baú.
-var has_pistol := false
-var current_weapon := 0  # 0 = desarmada, 1 = pistola
-var ammo_mag := 0
-var ammo_reserve := 0
+# Armas: 0 = desarmada, 1-7 = WeaponData.ORDER. Munição por arma.
+var unlocked: Array[bool] = [false, false, false, false, false, false, false, false]
+var mags: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+var reserves: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
+var current_weapon := 0
+var visual_weapon := 0  # arma cujos sprites estão na tela (holster)
+var has_pistol: bool:
+	get: return unlocked[1]
+# Compatibilidade (testes/HUD antigos): pente/reserva da arma atual
+# (ou da pistola, se desarmada).
+var ammo_mag: int:
+	get: return mags[current_weapon if current_weapon > 0 else 1]
+	set(v): mags[current_weapon if current_weapon > 0 else 1] = v
+var ammo_reserve: int:
+	get: return reserves[current_weapon if current_weapon > 0 else 1]
+	set(v): reserves[current_weapon if current_weapon > 0 else 1] = v
 var aim_override := Vector2.ZERO  # testes/vídeo: direção fixa de mira
 var facing := 1
 var dead := false
@@ -189,6 +158,12 @@ var _was_on_floor := false
 var _squash := 0.0
 var _air_peak_y := 0.0
 var _shoot_anim_timer := 0.0
+var _fire_state := ""
+var _dry_anim_timer := 0.0
+var _equip_anim_timer := 0.0
+var _equip_anim := ""
+var _reload_weapon := 0
+var _loaded_weapons := {}
 var _aim_hold_timer := 0.0
 var _parry_timer := 0.0
 var _reload_pending := false
@@ -205,7 +180,6 @@ var _can_cut_jump := false
 
 var _capsule: CapsuleShape2D
 var _stars: CPUParticles2D
-var pistol: Node2D  # overlay da pistola ancorado na mão
 
 
 func _ready() -> void:
@@ -217,7 +191,6 @@ func _ready() -> void:
 	collision_shape.shape = _capsule
 	_build_sprite_frames()
 	_build_particles()
-	_build_pistol()
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.play("idle")
 	_air_peak_y = global_position.y
@@ -239,6 +212,59 @@ func _build_sprite_frames() -> void:
 	sprite.sprite_frames = frames
 
 
+func weapon_key(id: int) -> String:
+	return WeaponData.ORDER[id - 1] if id >= 1 and id <= 7 else ""
+
+
+func weapon_stats(id: int) -> Dictionary:
+	return WeaponData.STATS[weapon_key(id)] if id >= 1 else {}
+
+
+func has_any_weapon() -> bool:
+	for id in range(1, 8):
+		if unlocked[id]:
+			return true
+	return false
+
+
+func _ensure_weapon_frames(id: int) -> void:
+	# Carrega os sprites armados da arma sob demanda (456 PNGs no
+	# total; não vale travar a abertura carregando tudo).
+	if id < 1 or _loaded_weapons.has(id):
+		return
+	_loaded_weapons[id] = true
+	var key := weapon_key(id)
+	var frames := sprite.sprite_frames
+	for state in WeaponData.ANIMATIONS[key]:
+		var spec: Array = WeaponData.ANIMATIONS[key][state]
+		var anim_name: String = key + "__" + str(state)
+		frames.add_animation(anim_name)
+		frames.set_animation_speed(anim_name, 60.0)
+		frames.set_animation_loop(anim_name, bool(spec[0]))
+		for fr in spec[1]:
+			frames.add_frame(anim_name, load(
+				"res://assets/sprites/armas/%s/%s" % [key, fr[0]]),
+				float(fr[1]))
+
+
+func _armed_anim(state: String) -> String:
+	# Nome da animação armada, ou "" se o estado não tem arte armada.
+	if visual_weapon < 1:
+		return ""
+	var key := weapon_key(visual_weapon)
+	if WeaponData.ANIMATIONS[key].has(state):
+		return key + "__" + state
+	return ""
+
+
+func _anim_duration(anim_name: String) -> float:
+	var total := 0.0
+	var frames := sprite.sprite_frames
+	for i in frames.get_frame_count(anim_name):
+		total += frames.get_frame_duration(anim_name, i)
+	return total / 60.0
+
+
 func _build_particles() -> void:
 	_stars = CPUParticles2D.new()
 	_stars.name = "StunStars"
@@ -257,15 +283,6 @@ func _build_particles() -> void:
 	_stars.emitting = false
 	add_child(_stars)
 
-
-
-func _build_pistol() -> void:
-	pistol = Node2D.new()
-	pistol.name = "Pistol"
-	pistol.set_script(PistolScript)
-	pistol.z_index = 5
-	pistol.visible = false
-	add_child(pistol)
 
 
 func _on_animation_finished() -> void:
@@ -294,7 +311,7 @@ func _physics_process(delta: float) -> void:
 	if direction != 0.0 and not blocking:
 		facing = 1 if direction > 0.0 else -1
 		sprite.flip_h = facing < 0
-	if current_weapon == 1 and direction == 0.0 and not blocking \
+	if current_weapon > 0 and direction == 0.0 and not blocking \
 			and dash_timer <= 0.0 and not climbing and not in_water:
 		# Armada e parada: vira para a direção da mira.
 		var aim_x := _aim_direction().x
@@ -333,7 +350,6 @@ func _physics_process(delta: float) -> void:
 	_update_sprite_motion(delta)
 	_update_modulate()
 	_stars.emitting = stun_timer > 0.0
-	_update_pistol_visual()
 
 
 # ---------------- ambiente: escada e água ----------------
@@ -465,7 +481,7 @@ func _handle_landing(fall_speed: float) -> void:
 			_apply_stun()
 		elif not dead and fall_speed > 500.0:
 			land_timer = LAND_TIME
-			sprite.play("land")
+			_play_state("land")
 	_was_on_floor = is_on_floor()
 
 
@@ -518,25 +534,29 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 		dash_cooldown_timer = DASH_COOLDOWN
 		_ghost_timer = 0.0
 		_squash = -0.22
-		sprite.play("dash")
+		_play_state("dash")
 
-	# Trocar de arma: 1 = desarmada, 2 = pistola (se desbloqueada).
-	if not locked and Input.is_action_just_pressed("weapon_1"):
-		equip_weapon(0)
-	if not locked and Input.is_action_just_pressed("weapon_2"):
-		if has_pistol:
-			equip_weapon(1)
-		else:
-			notify.emit("Sem arma ainda — procure um baú de arma")
-	# Clique esquerdo: desarmada = combo; com pistola = atirar no mouse.
-	if not locked and Input.is_action_just_pressed("attack") \
-			and not blocking and not climbing and not in_water:
-		if current_weapon == 1:
-			try_fire()
-		elif attack_timer > 0.0:
-			attack_buffered = true
-		else:
-			_start_attack()
+	# Trocar de arma: 1 = desarmada, 2-8 = armas (só desbloqueadas).
+	if not locked:
+		for n in range(1, 9):
+			if Input.is_action_just_pressed("weapon_%d" % n):
+				if n == 1 or unlocked[n - 1]:
+					equip_weapon(n - 1)
+				else:
+					notify.emit("Arma não desbloqueada — procure o baú dela")
+	# Clique esquerdo: desarmada = combo; armada = atirar no mouse
+	# (automáticas disparam segurando; semiautomáticas, por clique).
+	if not locked and not blocking and not climbing and not in_water:
+		if current_weapon > 0:
+			var auto: bool = weapon_stats(current_weapon)["auto"]
+			if Input.is_action_just_pressed("attack") \
+					or (auto and Input.is_action_pressed("attack")):
+				try_fire()
+		elif Input.is_action_just_pressed("attack"):
+			if attack_timer > 0.0:
+				attack_buffered = true
+			else:
+				_start_attack()
 	# F = soco/chute mesmo armada (magia removida).
 	if not locked and Input.is_action_just_pressed("melee_f") \
 			and not blocking and not climbing and not in_water \
@@ -545,7 +565,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 			attack_buffered = true
 		else:
 			_start_attack()
-	# Recarregar a pistola (R).
+	# Recarregar a arma atual (R).
 	if not locked and Input.is_action_just_pressed("reload") \
 			and not climbing and not in_water and not blocking:
 		start_reload()
@@ -564,6 +584,27 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 	if not locked and Input.is_action_just_pressed("victory_debug") \
 			and is_on_floor() and not climbing and not in_water:
 		play_victory()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Roda do mouse cicla desarmada + armas desbloqueadas.
+	if event is InputEventMouseButton and event.pressed \
+			and not _control_locked():
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			cycle_weapon(1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			cycle_weapon(-1)
+
+
+func cycle_weapon(step: int) -> void:
+	var options := [0]
+	for id in range(1, 8):
+		if unlocked[id]:
+			options.append(id)
+	if options.size() < 2:
+		return
+	var idx := options.find(current_weapon)
+	equip_weapon(options[(idx + step) % options.size()])
 
 
 func _update_blocking(locked: bool) -> void:
@@ -615,6 +656,11 @@ func _update_timers(delta: float) -> void:
 	victory_timer -= delta
 	_parry_timer -= delta
 	_shoot_anim_timer -= delta
+	_dry_anim_timer -= delta
+	if _equip_anim_timer > 0.0:
+		_equip_anim_timer -= delta
+		if _equip_anim_timer <= 0.0:
+			visual_weapon = current_weapon
 	_aim_hold_timer -= delta
 	if invincible_timer > 0.0:
 		invincible_timer -= delta
@@ -635,10 +681,11 @@ func _update_timers(delta: float) -> void:
 		reload_timer -= delta
 		if reload_timer <= 0.0 and _reload_pending:
 			_reload_pending = false
-			var need := MAG_SIZE - ammo_mag
-			var moved := mini(need, ammo_reserve)
-			ammo_mag += moved
-			ammo_reserve -= moved
+			var mag_size: int = weapon_stats(_reload_weapon)["mag"]
+			var need := mag_size - mags[_reload_weapon]
+			var moved := mini(need, reserves[_reload_weapon])
+			mags[_reload_weapon] += moved
+			reserves[_reload_weapon] -= moved
 			_spawn_impact(global_position + Vector2(float(facing) * 30.0, -104),
 				Color(1.0, 0.85, 0.45))
 
@@ -655,15 +702,28 @@ func _update_timers(delta: float) -> void:
 
 # ---------------- armas e combate ----------------
 
+const UNARMED_ONLY := ["climb", "swim", "block", "parry", "stun",
+	"interact", "victory", "crouch_walk", "cast", "charge", "shoot"]
+
+
+func _play_state(state: String) -> void:
+	# Toca a versão armada do estado quando existe arte no pacote;
+	# estados sem arte armada usam a Luna desarmada (documentado).
+	if state in UNARMED_ONLY:
+		sprite.play(state)
+		return
+	var armed := _armed_anim(state)
+	sprite.play(armed if armed != "" else state)
+
+
 func _aim_direction() -> Vector2:
-	# Mira a partir da mão estendida, limitada a ±55° da horizontal:
-	# é o que o braço da pose shoot acompanha sem quebrar. A bala sai
-	# nessa mesma direção (cano, tracer e projétil sempre alinhados).
+	# Mira no mouse a partir do peito, até ~80° da horizontal: as
+	# poses aim_cima/aim_baixo do pacote cobrem o vertical.
 	var raw: Vector2
 	if aim_override.length() > 0.01:
 		raw = aim_override.normalized()
 	else:
-		var origin := global_position + Vector2(float(facing) * 35.0, -122)
+		var origin := global_position + Vector2(float(facing) * 30.0, -118)
 		var to_mouse := get_global_mouse_position() - origin
 		if to_mouse.length() < 10.0:
 			return Vector2(float(facing), 0)
@@ -674,9 +734,23 @@ func _aim_direction() -> Vector2:
 	return Vector2(side * cos(ang), sin(ang))
 
 
-func _sprite_point(src: Vector2) -> Vector2:
-	# Ponto da arte 512x448 -> espaço local do jogador, seguindo
-	# posição/escala/rotação/espelho atuais do sprite.
+func _aim_state(dir: Vector2) -> String:
+	# 5 direções visuais do pacote pelo ângulo da mira.
+	var deg := rad_to_deg(atan2(dir.y, absf(dir.x)))
+	if deg < -52.0:
+		return "aim_cima"
+	if deg < -18.0:
+		return "aim_diagonal_cima"
+	if deg <= 18.0:
+		return "aim_horizontal"
+	if deg <= 52.0:
+		return "aim_diagonal_baixo"
+	return "aim_baixo"
+
+
+func _texture_point(src: Vector2) -> Vector2:
+	# Ponto da textura 512x448 -> espaço local do jogador, seguindo
+	# posição/escala/espelho atuais do sprite (pivô 256,400 nos pés).
 	var rel := Vector2((src.x - 256.0) * sprite.scale.x,
 		(src.y - 224.0) * sprite.scale.y)
 	if sprite.flip_h:
@@ -684,56 +758,103 @@ func _sprite_point(src: Vector2) -> Vector2:
 	return sprite.position + rel.rotated(sprite.rotation)
 
 
-func _hand_anchor() -> Vector2:
-	# Centro da mão da frente no quadro atual da animação.
-	var anchors: Array = HAND_ANCHORS.get(sprite.animation,
-		HAND_ANCHORS["idle"])
-	var idx := clampi(sprite.frame, 0, anchors.size() - 1)
-	return _sprite_point(anchors[idx])
+func muzzle_global() -> Vector2:
+	# Boca do cano da pose de mira atual (pontos_visuais do pacote).
+	var key := weapon_key(current_weapon)
+	var state := _aim_state(_aim_direction())
+	var pt: Vector2 = WeaponData.MUZZLE[key].get(state,
+		WeaponData.MUZZLE[key]["aim_horizontal"])
+	return global_position + _texture_point(pt)
 
 
 func equip_weapon(which: int) -> void:
-	if which == 1 and not has_pistol:
+	if which > 0 and not unlocked[which]:
 		return
 	if current_weapon == which:
 		return
+	var old := current_weapon
 	current_weapon = which
 	_aim_hold_timer = 0.0
 	_cancel_reload()
-	if which == 1:
+	if which > 0:
+		_ensure_weapon_frames(which)
+		visual_weapon = which
+		_equip_anim = weapon_key(which) + "__draw"
+		_equip_anim_timer = _anim_duration(_equip_anim)
 		var aim_x := _aim_direction().x
 		if absf(aim_x) > 0.2:
 			facing = 1 if aim_x > 0.0 else -1
 			sprite.flip_h = facing < 0
-		notify.emit("Pistola equipada — clique atira, R recarrega")
+		notify.emit("%s equipada — clique atira, R recarrega, F soco"
+			% weapon_stats(which)["name"])
 	else:
+		# Guarda animada: sprites da arma antiga até o holster acabar.
+		visual_weapon = old
+		_equip_anim = weapon_key(old) + "__holster"
+		_equip_anim_timer = _anim_duration(_equip_anim)
 		notify.emit("Desarmada — clique: soco/soco/chute")
 
 
-func unlock_pistol() -> void:
-	if has_pistol:
-		add_ammo(UNLOCK_RESERVE, true)
+func unlock_weapon(id: int) -> void:
+	var stats := weapon_stats(id)
+	if unlocked[id]:
+		add_ammo(int(stats["unlock_reserve"]), true, id)
 		return
-	has_pistol = true
-	ammo_mag = MAG_SIZE
-	ammo_reserve += UNLOCK_RESERVE
-	current_weapon = 1
-	notify.emit("Pistola desbloqueada!")
+	unlocked[id] = true
+	_ensure_weapon_frames(id)
+	mags[id] = int(stats["mag"])
+	reserves[id] += int(stats["unlock_reserve"])
+	current_weapon = id
+	visual_weapon = id
+	_cancel_reload()
+	_equip_anim = weapon_key(id) + "__pickup"
+	_equip_anim_timer = _anim_duration(_equip_anim)
+	notify.emit("%s desbloquead%s!" % [stats["name"], stats["gender"]])
 
 
-func add_ammo(amount: int, announce: bool = false) -> void:
-	ammo_reserve += amount
+func unlock_pistol() -> void:
+	unlock_weapon(1)
+
+
+func highest_unlocked() -> int:
+	for id in range(7, 0, -1):
+		if unlocked[id]:
+			return id
+	return 0
+
+
+func add_ammo(amount: int, announce: bool = false, weapon_id: int = -1) -> void:
+	var id := weapon_id
+	if id < 1:
+		id = current_weapon if current_weapon > 0 else highest_unlocked()
+	if id < 1:
+		id = 1
+	reserves[id] += amount
 	if announce:
 		notify.emit("+%d munição" % amount)
+
+
+func add_heal(amount: int) -> void:
+	health = mini(MAX_HEALTH, health + amount)
+	notify.emit("+%d de vida" % amount)
+	_spawn_impact(global_position + Vector2(0, -110),
+		Color(0.55, 1.0, 0.7))
 
 
 func _apply_chest(chest: Node) -> void:
 	var kind := str(chest.get_meta("kind")) if chest.has_meta("kind") else "essence"
 	match kind:
+		"weapon":
+			unlock_weapon(int(chest.get_meta("weapon_id")))
 		"pistol":
-			unlock_pistol()
+			unlock_weapon(1)
 		"ammo":
-			add_ammo(AMMO_CHEST_AMOUNT, true)
+			var id := current_weapon if current_weapon > 0 \
+				else highest_unlocked()
+			var amount := 24
+			if id >= 1:
+				amount = int(weapon_stats(id)["chest_ammo"])
+			add_ammo(amount, true, id)
 		_:
 			add_essence(INTERACT_ESSENCE)
 			notify.emit("+%d essência" % INTERACT_ESSENCE)
@@ -742,73 +863,127 @@ func _apply_chest(chest: Node) -> void:
 
 
 func try_fire() -> bool:
-	if current_weapon != 1 or not has_pistol or dead \
-			or reload_timer > 0.0 or attack_timer > 0.0 \
-			or blocking or climbing or in_water or stun_timer > 0.0 \
-			or revive_timer > 0.0 or victory_timer > 0.0:
+	if current_weapon < 1 or dead or reload_timer > 0.0 \
+			or attack_timer > 0.0 or blocking or climbing or in_water \
+			or stun_timer > 0.0 or revive_timer > 0.0 \
+			or victory_timer > 0.0:
 		return false
 	if fire_timer > 0.0:
 		return false
-	if ammo_mag <= 0:
-		# Clique seco + prompt (sem metralhar a mensagem).
+	var id := current_weapon
+	var stats := weapon_stats(id)
+	if mags[id] <= 0:
+		# Clique seco + pose dry_fire do pacote (sem metralhar aviso).
 		fire_timer = 0.3
 		dry_fires += 1
+		_dry_anim_timer = 0.35
+		_aim_hold_timer = AIM_HOLD_TIME
+		var dir0 := _aim_direction()
+		facing = 1 if dir0.x >= 0.0 else -1
+		sprite.flip_h = facing < 0
 		if _dry_msg_timer <= 0.0:
 			_dry_msg_timer = 1.2
-			if ammo_reserve > 0:
+			if reserves[id] > 0:
 				notify.emit("Pente vazio — aperte R para recarregar")
 			else:
 				notify.emit("Sem munição! Procure baús e zumbis")
 		return false
-	fire_timer = FIRE_COOLDOWN
-	ammo_mag -= 1
+	fire_timer = float(stats["cooldown"])
+	mags[id] -= 1
 	shots_fired += 1
-	last_shot_damage = PISTOL_DAMAGE
-	_shoot_anim_timer = 0.22
-	_aim_hold_timer = AIM_HOLD_TIME
+	last_shot_damage = int(stats["damage"])
 	land_timer = 0.0
 	var dir := _aim_direction()
 	facing = 1 if dir.x >= 0.0 else -1
 	sprite.flip_h = facing < 0
-	sprite.play("shoot")  # gesto de tiro do pacote
-	sprite.frame = 1  # braço já estendido no instante do tiro
-	_update_pistol_visual()
-	var muzzle := pistol.to_global(pistol.muzzle_local())
-	var bullet := Node2D.new()
-	bullet.set_script(BulletScript)
-	bullet.global_position = muzzle
-	get_parent().add_child(bullet)
-	bullet.launch(dir, PISTOL_DAMAGE, BULLET_SPEED)
-	last_bullet = bullet
-	if pistol:
-		pistol.fire_flash()
-	_spawn_smoke(muzzle, dir)
-	var casing := Node2D.new()
-	casing.set_script(CasingScript)
-	get_parent().add_child(casing)
-	casing.eject(pistol.to_global(pistol.ejection_local()), facing)
-	# Recuo leve no corpo + tremida curta de câmera.
+	visual_weapon = id
+	# Pose de tiro do pacote; submetralhadora não tem fire_*:
+	# mantém aim_* e o clarão conta a história (lacuna documentada).
+	var fire_state := "fire_" + _aim_state(dir).trim_prefix("aim_")
+	if WeaponData.ANIMATIONS[weapon_key(id)].has(fire_state):
+		_fire_state = weapon_key(id) + "__" + fire_state
+		_shoot_anim_timer = _anim_duration(_fire_state)
+	else:
+		_fire_state = ""
+		_shoot_anim_timer = 0.0
+	_aim_hold_timer = AIM_HOLD_TIME
+	_equip_anim_timer = 0.0
+	if _fire_state != "":
+		sprite.play(_fire_state)
+	var muzzle := muzzle_global()
+	var spread := deg_to_rad(float(stats["spread_deg"]))
+	for i in int(stats["pellets"]):
+		var shot_dir := dir.rotated(randf_range(-spread, spread)) \
+			if spread > 0.0 else dir
+		var bullet := Node2D.new()
+		bullet.set_script(BulletScript)
+		bullet.global_position = muzzle
+		get_parent().add_child(bullet)
+		bullet.launch(shot_dir, int(stats["damage"]),
+			float(stats["bullet_speed"]), weapon_key(id) == "besta")
+		last_bullet = bullet
+	# Clarão/rastro de liberação + fumaça do pacote (besta: sem
+	# clarão de fogo, sem fumaça, sem cápsula).
+	var flash_scale := 0.65 if weapon_key(id) == "espingarda" else 0.5
+	_spawn_fx("efeito_" + str(stats["flash"]), muzzle, dir.angle(),
+		flash_scale, 0.12)
+	if weapon_key(id) != "besta":
+		_spawn_fx("efeito_fumaca_cano", muzzle, dir.angle(), 0.45, 0.4)
+	if str(stats["casing"]) != "":
+		var casing := Node2D.new()
+		casing.set_script(CasingScript)
+		casing.kind = str(stats["casing"])
+		get_parent().add_child(casing)
+		var eject_pt: Vector2 = WeaponData.EJECTION[weapon_key(id)].get(
+			_aim_state(dir), Vector2(330, 150))
+		casing.eject(global_position + _texture_point(eject_pt), facing)
 	if is_on_floor():
-		velocity.x -= dir.x * 55.0
+		velocity.x -= dir.x * clampf(float(stats["damage"]) * 3.0, 30.0, 110.0)
 	_screen_shake_small()
 	return true
 
 
+func _spawn_fx(prefix: String, at: Vector2, angle: float,
+		fx_scale: float, duration: float) -> void:
+	# Efeito do pacote (3 quadros 512x448, pivô do clarão em 64,224).
+	var fx := AnimatedSprite2D.new()
+	var frames := SpriteFrames.new()
+	frames.remove_animation("default")
+	frames.add_animation("fx")
+	frames.set_animation_speed("fx", 3.0 / duration)
+	frames.set_animation_loop("fx", false)
+	for i in 3:
+		frames.add_frame("fx", load(
+			"res://assets/efeitos/arsenal/%s_%02d.png" % [prefix, i]))
+	fx.sprite_frames = frames
+	fx.offset = Vector2(192, 0)
+	fx.scale = Vector2.ONE * fx_scale
+	fx.rotation = angle
+	fx.global_position = at
+	fx.z_index = 7
+	get_parent().add_child(fx)
+	fx.play("fx")
+	get_tree().create_timer(duration + 0.05).timeout.connect(fx.queue_free)
+
+
 func start_reload() -> bool:
-	if current_weapon != 1 or not has_pistol or reload_timer > 0.0 \
+	if current_weapon < 1 or reload_timer > 0.0 \
 			or attack_timer > 0.0 or dead or stun_timer > 0.0:
 		return false
-	if ammo_mag >= MAG_SIZE:
+	var id := current_weapon
+	var stats := weapon_stats(id)
+	if mags[id] >= int(stats["mag"]):
 		return false
-	if ammo_reserve <= 0:
+	if reserves[id] <= 0:
 		if _dry_msg_timer <= 0.0:
 			_dry_msg_timer = 1.2
 			notify.emit("Sem munição de reserva!")
 		return false
-	reload_timer = RELOAD_TIME
+	_equip_anim_timer = 0.0
+	reload_timer = float(stats["reload"])
+	_reload_weapon = id
 	_aim_hold_timer = 0.0
 	_reload_pending = true
-	sprite.play("reload")
 	return true
 
 
@@ -845,38 +1020,6 @@ func _screen_shake_small() -> void:
 	tween.tween_property(cam, "offset", Vector2.ZERO, 0.06)
 
 
-func _update_pistol_visual() -> void:
-	if pistol == null:
-		return
-	var show := current_weapon == 1 and has_pistol and not dead \
-		and attack_timer <= 0.0 and not blocking and not climbing \
-		and not in_water and interact_timer <= 0.0 \
-		and victory_timer <= 0.0 and stun_timer <= 0.0 \
-		and revive_timer <= 0.0 and hurt_timer <= 0.0 \
-		and _parry_timer <= 0.0
-	pistol.visible = show
-	if not show:
-		return
-	# Empunhadura exatamente na mão do quadro atual (escala 1: a arma
-	# já é desenhada com ~27px, proporção de pistola de mão).
-	pistol.position = _hand_anchor()
-	pistol.scale = Vector2.ONE
-	var dir: Vector2
-	if sprite.animation == "shoot":
-		# Mirando/atirando: braço estendido da pose shoot e cano na
-		# direção da mira (limitada a ±55°, ver _aim_direction).
-		dir = _aim_direction()
-	else:
-		# Porte natural: cano abaixado na mão, acompanhando o balanço
-		# do braço no walk/run e a guarda no idle; recarga abaixada
-		# junto ao peito, nas duas mãos da pose reload.
-		var carry := deg_to_rad(float(CARRY_ANGLE.get(
-			sprite.animation, 40.0)))
-		dir = Vector2(float(facing) * cos(carry), sin(carry))
-	pistol.rotation = dir.angle()
-	if dir.x < 0.0:
-		pistol.scale.y = -1.0  # espelho: empunhadura continua para baixo
-
 func _cancel_reload() -> void:
 	if reload_timer > 0.0:
 		reload_timer = 0.0
@@ -884,6 +1027,7 @@ func _cancel_reload() -> void:
 
 
 func _start_attack() -> void:
+	_equip_anim_timer = 0.0
 	if combo_window_timer <= 0.0:
 		combo_index = 0
 	var aim_x := get_global_mouse_position().x - global_position.x
@@ -898,7 +1042,7 @@ func _start_attack() -> void:
 	_squash = -0.08
 	if is_on_floor():
 		velocity.x += float(facing) * (150.0 if combo_index < 2 else 190.0)
-	sprite.play("kick" if combo_index == 2 else "punch")
+	_play_state("kick" if combo_index == 2 else "punch")
 	combo_index = (combo_index + 1) % 3
 
 
@@ -970,7 +1114,7 @@ func take_damage(amount: int, from_position: Vector2, source: Node = null) -> vo
 	if amount >= STUN_DAMAGE:
 		_apply_stun()
 	else:
-		sprite.play("hurt")
+		_play_state("hurt")
 
 
 func _nearest_enemy(max_dist: float) -> Node:
@@ -1006,7 +1150,7 @@ func _die() -> void:
 	victory_timer = 0.0
 	interact_timer = 0.0
 	_interact_pending = false
-	sprite.play("death")
+	_play_state("death")
 	died.emit()
 
 
@@ -1040,12 +1184,17 @@ func respawn(at_position: Vector2) -> void:
 	revive_timer = 1.0  # revive do pacote dura 1,0s
 	invincible_timer = 1.3
 	sprite.modulate = Color.WHITE
-	sprite.play("revive")
+	_play_state("revive")
 
 
 # ---------------- animação e visual ----------------
 
-func _set_anim(anim_name: String) -> void:
+func _set_anim(state: String) -> void:
+	var anim_name := state
+	if state not in UNARMED_ONLY:
+		var armed := _armed_anim(state)
+		if armed != "":
+			anim_name = armed
 	if sprite.animation != anim_name:
 		sprite.play(anim_name)
 
@@ -1067,22 +1216,34 @@ func _update_animation(direction: float) -> void:
 	if hurt_timer > 0.0:
 		_set_anim("hurt")
 		return
-	if _shoot_anim_timer > 0.0:
-		sprite.speed_scale = 1.0  # shoot do pacote já dura 0,20s
-		_set_anim("shoot")
+	if _equip_anim_timer > 0.0 and _equip_anim != "":
+		if sprite.animation != _equip_anim:
+			sprite.play(_equip_anim)
 		return
-	if current_weapon == 1 and is_on_floor() and absf(direction) <= 0.01 \
-			and absf(velocity.x) <= 60.0 and reload_timer <= 0.0 \
+	if _shoot_anim_timer > 0.0 and _fire_state != "":
+		if sprite.animation != _fire_state:
+			sprite.play(_fire_state)
+		return
+	if _dry_anim_timer > 0.0 and current_weapon > 0:
+		_set_anim("dry_fire")
+		return
+	if reload_timer > 0.0 and current_weapon > 0:
+		# Animação de recarga do pacote esticada p/ o tempo da arma.
+		var reload_anim := weapon_key(current_weapon) + "__reload"
+		sprite.speed_scale = _anim_duration(reload_anim) \
+			/ float(weapon_stats(current_weapon)["reload"])
+		if sprite.animation != reload_anim:
+			sprite.play(reload_anim)
+		return
+	if current_weapon > 0 and is_on_floor() and not crouching \
+			and not blocking and attack_timer <= 0.0 \
 			and (_aim_hold_timer > 0.0 or Input.is_action_pressed("attack")):
-		# Segura a pose de mira (braço estendido) um instante após
-		# atirar / com o clique segurado, cano seguindo o mouse.
-		_set_anim("shoot")
-		sprite.frame = 1
+		# Pose de mira do pacote (5 direções) seguindo o mouse.
+		var dir := _aim_direction()
+		facing = 1 if dir.x >= 0.0 else -1
+		sprite.flip_h = facing < 0
+		_set_anim(_aim_state(dir))
 		sprite.speed_scale = 0.0
-		return
-	if reload_timer > 0.0:
-		sprite.speed_scale = 0.42  # anim de 0,5s esticada p/ 1,2s
-		_set_anim("reload")
 		return
 	if interact_timer > 0.0:
 		_set_anim("interact")
@@ -1113,7 +1274,12 @@ func _update_animation(direction: float) -> void:
 			_set_anim("fall")
 		return
 	if crouching:
-		_set_anim("crouch_walk" if absf(direction) > 0.01 else "crouch")
+		if absf(direction) > 0.01:
+			_set_anim("crouch_walk")  # sem arte armada: desarmada
+		elif visual_weapon > 0:
+			_set_anim("crouch_hold")
+		else:
+			_set_anim("crouch")
 		return
 	if land_timer > 0.0 and absf(velocity.x) < 180.0:
 		_set_anim("land")

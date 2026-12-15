@@ -11,6 +11,11 @@ func _ready() -> void:
 	collision_mask = 0
 	velocity = Vector2(randf_range(-60.0, 60.0), -160.0)
 	player = get_tree().get_first_node_in_group("player")
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/itens/item_essencia_drop.png")
+	spr.offset = Vector2(0, -176)
+	spr.scale = Vector2.ONE * 0.30
+	add_child(spr)
 
 
 func _physics_process(delta: float) -> void:

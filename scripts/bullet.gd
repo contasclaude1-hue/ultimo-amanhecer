@@ -11,6 +11,7 @@ var age := 0.0
 var hit_done := false
 var hit_headshot := false
 var shooter: Node = null
+var bolt := false  # virote da besta: projétil visível, sem tracer de bala
 
 const SPEED := 1600.0
 
@@ -21,10 +22,20 @@ func _ready() -> void:
 
 
 func launch(direction: Vector2, p_damage: int = 15,
-		speed: float = SPEED) -> void:
+		speed: float = SPEED, p_bolt: bool = false) -> void:
 	damage = p_damage
+	bolt = p_bolt
 	velocity = direction.normalized() * speed
 	rotation = velocity.angle()
+	# Rastro do pacote atrás da ponta (besta: rastro de liberação).
+	var trail := Sprite2D.new()
+	trail.texture = load("res://assets/efeitos/arsenal/%s" %
+		("efeito_rastro_liberacao_besta_00.png" if bolt
+		else "efeito_rastro_bala_00.png"))
+	trail.offset = Vector2(-160, 0)
+	trail.scale = Vector2.ONE * 0.5
+	trail.z_index = -1
+	add_child(trail)
 
 
 func _physics_process(delta: float) -> void:
@@ -75,6 +86,16 @@ func _resolve_hit(collider: Object, normal: Vector2) -> void:
 
 
 func _draw() -> void:
+	if bolt:
+		# Virote visível: haste + ponta (+x local = direção).
+		draw_line(Vector2(-16, 0), Vector2(8, 0),
+			Color(0.45, 0.32, 0.2), 2.6)
+		draw_colored_polygon(PackedVector2Array([Vector2(8, -3.4),
+			Vector2(16, 0), Vector2(8, 3.4)]), Color(0.8, 0.82, 0.85))
+		draw_colored_polygon(PackedVector2Array([Vector2(-16, 0),
+			Vector2(-22, -5), Vector2(-19, 0), Vector2(-22, 5)]),
+			Color(0.75, 0.3, 0.25))
+		return
 	# Tracer: rastro luminoso atrás da ponta (+x local = direção).
 	draw_line(Vector2(-36, 0), Vector2(2, 0), Color(1.0, 0.62, 0.15, 0.28), 4.0)
 	draw_line(Vector2(-28, 0), Vector2(3, 0), Color(1.0, 0.8, 0.3, 0.75), 2.2)
@@ -87,6 +108,30 @@ func _spawn_impact(spark: Color, dust: Color, dir: Vector2,
 	var parent := get_parent()
 	if parent == null:
 		return
+	# Sprite de impacto do pacote (faísca na parede, poeira no chão,
+	# impacto no zumbi) além das partículas.
+	var fx := AnimatedSprite2D.new()
+	var frames := SpriteFrames.new()
+	frames.remove_animation("default")
+	frames.add_animation("fx")
+	frames.set_animation_speed("fx", 18.0)
+	frames.set_animation_loop("fx", false)
+	var prefix := "efeito_impacto_faisca"
+	if dust == Color(0.5, 1.0, 0.75):
+		prefix = "efeito_impacto_zumbi"
+	elif dir.y < -0.5:
+		prefix = "efeito_impacto_poeira"
+	var count := 1 if prefix == "efeito_impacto_poeira" else 2
+	for i in count:
+		frames.add_frame("fx", load(
+			"res://assets/efeitos/arsenal/%s_%02d.png" % [prefix, i]))
+	fx.sprite_frames = frames
+	fx.scale = Vector2.ONE * 0.4
+	fx.global_position = global_position
+	fx.z_index = 7
+	parent.add_child(fx)
+	fx.play("fx")
+	get_tree().create_timer(0.25).timeout.connect(fx.queue_free)
 	for spec in [[spark, 320.0, 0.32, 2.2], [dust, 130.0, 0.55, 4.2]]:
 		var p := CPUParticles2D.new()
 		p.global_position = global_position
