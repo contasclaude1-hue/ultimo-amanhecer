@@ -1,4 +1,10 @@
-# O Último Amanhecer — Rework de animações da Luna
+# O Último Amanhecer — Protótipo de rig (P0)
+
+> **P0 (15/12/2026):** ficha-mestra da Luna (skin do combate) + rig
+> cutout articulado (`scripts/luna_visual.gd`, partes em
+> `assets/modelo/partes/`) assumindo **idle/walk/run** para aprovação
+> visual. As outras 22 animações continuam nos sprites do rework.
+> Detalhes e medidas em `docs/progresso-do-jogo.md`.
 
 Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
 atravessa as ruínas de uma cidade pós-apocalíptica. Esta versão integra o

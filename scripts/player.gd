@@ -95,6 +95,7 @@ const ANIMATIONS := {
 }
 
 const ProjectileScript := preload("res://scripts/projectile.gd")
+const LunaVisualScript := preload("res://scripts/luna_visual.gd")
 
 var health := MAX_HEALTH
 var mana := MAX_MANA
@@ -160,6 +161,7 @@ var _can_cut_jump := false
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
 var _capsule: CapsuleShape2D
+var rig: Node2D  # LunaVisual (rig cutout P0: idle/walk/run)
 var _stars: CPUParticles2D
 var _charge_particles: CPUParticles2D
 
@@ -173,6 +175,10 @@ func _ready() -> void:
 	collision_shape.shape = _capsule
 	_build_sprite_frames()
 	_build_particles()
+	rig = Node2D.new()
+	rig.name = "LunaVisual"
+	rig.set_script(LunaVisualScript)
+	add_child(rig)
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.play("idle")
 	_air_peak_y = global_position.y
@@ -289,6 +295,14 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_handle_landing(fall_speed)
 	_update_animation(direction)
+	# Rig cutout assume idle/walk/run; demais animações no sprite antigo.
+	var rig_state := String(sprite.animation)
+	var rig_active := rig_state in ["idle", "walk", "run"]
+	rig.visible = rig_active
+	sprite.visible = not rig_active
+	if rig_active:
+		rig.set_facing(facing)
+		rig.update_rig(delta, rig_state, absf(velocity.x))
 	_update_sprite_motion(delta)
 	_update_modulate()
 	_stars.emitting = stun_timer > 0.0
@@ -948,6 +962,8 @@ func _update_modulate() -> void:
 			and hurt_timer <= 0.0:
 		color.a = 0.45 if int(invincible_timer * 14.0) % 2 == 0 else 1.0
 	sprite.modulate = color
+	if rig != null:
+		rig.modulate = color
 
 
 func _update_sprite_motion(delta: float) -> void:
