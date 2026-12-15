@@ -419,3 +419,81 @@
   arte gerada por IA pode variar dedos/arma entre poses; sem som;
   cenário continua simples. Física de movimento e números dos zumbis
   NÃO foram alterados.
+
+## 15/12/2026 — Pacote Mundo e Complementos integrado (Fase 1 + telas)
+- ZIP do ChatGPT via Drive LUNA (219.520.625 bytes, 672 arquivos:
+  630 PNG, 35 JSON, 4 MD, 2 TTF DejaVu + licença, 1 TXT; nenhum
+  executável/script). Extraído em
+  ultimo-amanhecer-pacote-mundo/extraido/. Inventário: 8 fases com
+  parallax 5 camadas (40 lençóis 2560x720), tiles/decoracao por fase,
+  layouts JSON, compartilhados (escada, obstáculos, 8 placas de
+  tutorial desenhadas), 48 efeitos de ambiente, interface (fundos,
+  botões PT-BR com 4 estados, HUD, dano/vida baixa, teclas, ícones),
+  complementos: Luna armada 7 armas x 8 estados x 3 poses = 168,
+  checkpoint (3 estados + luz), loja (bancada, ícones, botões, sem
+  preços), 3 chefões só conceito. Auditoria: 587 RGBA/43 RGB
+  (folhas/prévias), 1 duplicata (icone_kit_medico = icone_vida),
+  nenhum PNG vazio; folha de contato contato-pacote-mundo.png.
+- Integrado na Fase 1 (Cidade destruída) mantendo TODOS os Rect2,
+  física, baús, zumbis, dano e comandos: parallax céu/distante/
+  médio/decoração/frente (fatores do LEIA-ME), chão modular
+  (tampas+centro/variação), plataformas-laje alinhadas ao topo
+  físico, paredes, decoração (carros, poste, ônibus, barril com
+  fogo animado, pneus, escombro, vegetação), escada desenhada,
+  água com volume translúcido + superfície animada 7,5fps + espuma,
+  placas de tutorial desenhadas (texto pintado), folhas/neblina/
+  raio de sol leves. Assets em assets/mundo/ (203 PNG + fontes).
+- Checkpoint x=1250: acampamento inativo -> [E] ativa (ativo + luz
+  animada) e salva o respawn; morte renasce nele. Loja x=1850:
+  bancada do laboratório portátil, [E] abre tela visual "em breve"
+  com ícones, sem preços/economia inventados.
+- Telas com arte do pacote: menu principal (fundo, logo, Jogar/
+  Sair, comandos), carregando curto, pausa Esc (Continuar/Menu
+  principal/Sair), morte (fundo + texto, respawn automático
+  preservado), vitória (fundo + texto + Menu principal). HUD com
+  painéis/moldura de vida do pacote, essência, slot da arma,
+  vinheta de vida baixa (<=30) e flash de dano. Fonte DejaVu Bold.
+- Complementos Luna armada ligados para as 7 armas: climb, swim,
+  block (sustenta pose final), parry, stun, interact, victory,
+  crouch_walk — arma guardada desenhada no corpo, timings do
+  animacoes.json (ex.: interact 48 ticks = 0,8s, victory 120 = 2s).
+  Não há mais fallback desarmado nesses estados.
+- Chefões (só conceito aprovado, SEM sprites/regras): Guardião da
+  Cura (mutante de laboratório, carapaça orgânica, brilho ciano);
+  Colosso da Quarentena (infectado militar blindado, lento);
+  Quimera Subterrânea (infectado alto/magro do metrô, investidas
+  sinalizadas). Aguardam sprites do ChatGPT e decisão do Maycon.
+- Pendências/limitações honestas: 5 poses fire_* da
+  submetralhadora continuam ausentes (mantém aim_* + clarão);
+  fases 2-8 são layouts/arte de referência no pacote, ainda NÃO
+  são cenas jogáveis (só a Fase 1 foi montada); loja sem preços/
+  atributos por decisão do pacote; céu espelhado mostra dois sóis
+  no ciclo de 2560px; animações de ambiente validadas no vídeo,
+  mas transições dos complementos podem variar (arte IA); sem som.
+- Testes headless: importação OK; cena principal 300 frames sem
+  erros; novo test_mundo ALL PASS (menu->jogar->carregando, pausa,
+  loja, checkpoint/respawn, 7 armas x 8 estados x 3 poses, climb/
+  victory armados, SMG sem fire_*, morte->revive no checkpoint,
+  tela de vitória); regressões test_armas, test_zumbis, test_combo,
+  test_rework e test_melhorias ALL PASS. Pré-existentes obsoletos
+  (não causados por esta integração): test_animacoes12,
+  test_idle_calmo, test_idle_cano e test_skin60 esperam idle de
+  12/60 quadros das versões antigas; o pacote aprovado da Luna tem
+  6 poses de idle (test_rework cobre o atual).
+- Vídeo do roteiro de testes (Movie Maker 60fps, 2367 quadros,
+  39,5s, 1280x720, ~29,8 MB): goal files/roteiro-testes-mundo.mp4 —
+  menu principal -> carregando -> correr/pular plataforma -> escada
+  sobe/desce -> baú da pistola -> atirar e matar zumbi -> checkpoint
+  ativado -> nadar armada -> loja "em breve" -> agachar/defender
+  armados -> pausa -> vitória -> morte -> renasce no checkpoint.
+  Quadros representativos inspecionados (menu, cenário, HUD,
+  checkpoint, loja, pausa, vitória, morte, respawn).
+- Build somente Windows: ultimo-amanhecer-mundo-windows.zip
+  (~124,8 MB; exe ~179,5 MB PE32+ x86-64 + LEIA-ME). Entrega ao
+  Maycon: somente o vídeo primeiro; build por último, após
+  aprovação dele (fluxo definido por ele em 15/12/2026).
+- PNGs novos pendentes de upload web no GitHub: 371
+  (assets/mundo/** 203 + complementos Luna armada
+  assets/sprites/armas/<arma>/luna_<arma>_{climb,swim,block,parry,
+  stun,interact,victory,crouch_walk}_0{0,1,2}.png 168), além dos
+  .import correspondentes e das fontes DejaVu.

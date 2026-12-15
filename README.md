@@ -1,5 +1,18 @@
-# O Último Amanhecer — arsenal completo da Luna
+# O Último Amanhecer — Fase 1 Cidade destruída (Pacote Mundo)
 
+> **15/12/2026 (mundo):** Pacote Mundo e Complementos do ChatGPT
+> integrado — Fase 1 **Cidade destruída** com cenário desenhado
+> (parallax em 5 camadas, chão/plataformas modulares, escada, água
+> animada, placas desenhadas, decoração e efeitos de ambiente),
+> **menu principal, carregando, pausa (Esc), morte e vitória** com
+> arte do pacote, HUD novo, **checkpoint** (acampamento x=1250, E
+> ativa e salva o respawn), **loja visual "em breve"** (x=1850, sem
+> preços definidos) e **Luna armada com animação própria** ao
+> escalar, nadar, defender, aparar, atordoar, interagir, comemorar
+> e andar agachada (7 armas × 8 estados × 3 poses). Fases 2-8 e os
+> 3 chefões (Guardião da Cura, Colosso da Quarentena, Quimera
+> Subterrânea) ainda são conceito/arte de referência.
+>
 > **15/12/2026 (zumbis):** pacote do ChatGPT v3.0 integrado — **9 tipos**
 > (comum, enfermeira, corredor, rastejante, cuspidor, explosivo,
 > blindado, tanque e mutante), 358 sprites com spawn/patrulha/alerta/
@@ -23,7 +36,7 @@ atravessa as ruínas de uma cidade pós-apocalíptica, com mecânicas jogáveis
 para todas as animações na fase de teste.
 
 ## Como jogar
-- **Windows:** baixe o ZIP do arsenal, extraia e dê dois cliques em
+- **Windows:** baixe o ZIP do mundo, extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
@@ -61,6 +74,10 @@ para todas as animações na fase de teste.
   (munição da arma atual)
 - **V** — comemoração de vitória (debug; também toca ao derrotar os
   9 zumbis da fase)
+- **Esc** — pausa (Continuar / Menu principal / Sair)
+- **E no checkpoint** (acampamento x=1250) — ativa e salva o
+  respawn; **E na loja** (laboratório portátil x=1850) — abre a
+  tela "em breve" (sem preços por enquanto)
 
 ### Armas (números nossos; o pacote não traz gameplay)
 | Arma | Dano | Cadência | Pente | Recarga | Ao desbloquear |
@@ -102,9 +119,9 @@ aim_* (5 direções), fire_* (3 exposições), recover, reload
 land, dash, crouch (+enter/hold/exit), hurt, death, revive,
 punch, kick — tabela gerada dos animacoes.json do pacote por
 `tools/gerar_weapon_data.py` em `scripts/weapon_data.gd`
-(carregada sob demanda por arma). Estados sem arte armada
-(climb, swim, block, parry, stun, interact, victory, crouch_walk)
-usam a arte desarmada. Bala sai do ponto do cano do pacote
+(carregada sob demanda por arma). Complementos do Pacote Mundo: climb, swim, block, parry, stun,
+interact, victory e crouch_walk armados (arma guardada no corpo,
+168 poses) — sem fallback desarmado. Bala sai do ponto do cano do pacote
 (pontos_visuais.json); clarão, fumaça, cápsula/cartucho, rastro e
 impactos são os efeitos do pacote (`assets/efeitos/arsenal/`).
 
@@ -123,4 +140,6 @@ impactos são os efeitos do pacote (`assets/efeitos/arsenal/`).
   ejetado com quique e impacto faísca/poeira/zumbi
   (`scripts/bullet.gd`, `scripts/casing.gd`).
 
-Loja, chefes e puzzles entram nas próximas etapas.
+Fases 2-8 (hospital, metrô, indústria, ponte, floresta, base,
+laboratório), chefões com sprites, preços da loja e puzzles
+entram nas próximas etapas.

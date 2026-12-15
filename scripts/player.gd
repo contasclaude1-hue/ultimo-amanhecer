@@ -6,8 +6,9 @@ extends CharacterBody2D
 ## Teclas 1=desarmada, 2-8=armas na ordem do pacote, roda do mouse
 ## cicla; clique atira mirando no mouse (pose aim_* de 5 direções),
 ## F = soco/chute (poses armadas do pacote), R recarrega.
-## Estados sem arte armada (climb, swim, block, parry, stun,
-## interact, victory, crouch_walk) usam a arte desarmada.
+## Pacote Mundo (15/12/2026): climb, swim, block, parry, stun,
+## interact, victory e crouch_walk armados (arma guardada no corpo)
+## para as 7 armas — 168 poses, timings do animacoes.json.
 ## Submetralhadora não tem fire_* no pacote: usa aim_* + clarão.
 
 signal died
@@ -227,6 +228,20 @@ func has_any_weapon() -> bool:
 	return false
 
 
+# Complementos do Pacote Mundo: estado -> [loop, ticks60 por pose]
+# (iguais nas 7 armas, conforme complementos/armas/*/animacoes.json).
+const COMPLEMENT_ANIMATIONS := {
+	"climb": [true, [20, 20, 20]],
+	"swim": [true, [20, 20, 20]],
+	"block": [false, [4, 5, 21]],
+	"parry": [false, [4, 7, 7]],
+	"stun": [true, [18, 19, 19]],
+	"interact": [false, [12, 24, 12]],
+	"victory": [false, [25, 55, 40]],
+	"crouch_walk": [true, [20, 20, 20]],
+}
+
+
 func _ensure_weapon_frames(id: int) -> void:
 	# Carrega os sprites armados da arma sob demanda (456 PNGs no
 	# total; não vale travar a abertura carregando tudo).
@@ -245,6 +260,19 @@ func _ensure_weapon_frames(id: int) -> void:
 			frames.add_frame(anim_name, load(
 				"res://assets/sprites/armas/%s/%s" % [key, fr[0]]),
 				float(fr[1]))
+	# Estados complementares (arma guardada) do Pacote Mundo.
+	for state in COMPLEMENT_ANIMATIONS:
+		var cspec: Array = COMPLEMENT_ANIMATIONS[state]
+		var canim: String = key + "__" + str(state)
+		if frames.has_animation(canim):
+			continue
+		frames.add_animation(canim)
+		frames.set_animation_speed(canim, 60.0)
+		frames.set_animation_loop(canim, bool(cspec[0]))
+		for i in 3:
+			frames.add_frame(canim, load(
+				"res://assets/sprites/armas/%s/luna_%s_%s_%02d.png"
+				% [key, key, state, i]), float(cspec[1][i]))
 
 
 func _armed_anim(state: String) -> String:
@@ -252,7 +280,8 @@ func _armed_anim(state: String) -> String:
 	if visual_weapon < 1:
 		return ""
 	var key := weapon_key(visual_weapon)
-	if WeaponData.ANIMATIONS[key].has(state):
+	if WeaponData.ANIMATIONS[key].has(state) \
+			or COMPLEMENT_ANIMATIONS.has(state):
 		return key + "__" + state
 	return ""
 
@@ -287,8 +316,9 @@ func _build_particles() -> void:
 
 func _on_animation_finished() -> void:
 	# Sustentação: repete só o trecho final enquanto segura a tecla.
-	if sprite.animation == "block" and blocking:
-		sprite.play("block")
+	if (sprite.animation == "block"
+			or sprite.animation.ends_with("__block")) and blocking:
+		sprite.play(sprite.animation)
 		sprite.frame = 2
 	elif sprite.animation == "crouch" and crouching:
 		sprite.play("crouch")
@@ -578,7 +608,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 			_interact_pending = true
 			_pending_chest = chest
 			velocity.x = 0.0
-			sprite.play("interact")
+			_play_state("interact")
 
 	# Vitória (debug, tecla V).
 	if not locked and Input.is_action_just_pressed("victory_debug") \
@@ -702,8 +732,7 @@ func _update_timers(delta: float) -> void:
 
 # ---------------- armas e combate ----------------
 
-const UNARMED_ONLY := ["climb", "swim", "block", "parry", "stun",
-	"interact", "victory", "crouch_walk", "cast", "charge", "shoot"]
+const UNARMED_ONLY := ["cast", "charge", "shoot"]
 
 
 func _play_state(state: String) -> void:
@@ -1077,7 +1106,7 @@ func take_damage(amount: int, from_position: Vector2, source: Node = null) -> vo
 		parry_window_timer = 0.0
 		_parry_timer = 0.30
 		invincible_timer = 0.5
-		sprite.play("parry")
+		_play_state("parry")
 		var attacker := source
 		if attacker == null:
 			attacker = _nearest_enemy(150.0)
@@ -1135,7 +1164,7 @@ func _apply_stun() -> void:
 		return
 	stun_timer = STUN_TIME
 	_cancel_attack()
-	sprite.play("stun")
+	_play_state("stun")
 
 
 func _die() -> void:
@@ -1159,7 +1188,7 @@ func play_victory() -> void:
 		return
 	victory_timer = VICTORY_TIME
 	velocity.x = 0.0
-	sprite.play("victory")
+	_play_state("victory")
 	victory_started.emit()
 
 
@@ -1275,7 +1304,7 @@ func _update_animation(direction: float) -> void:
 		return
 	if crouching:
 		if absf(direction) > 0.01:
-			_set_anim("crouch_walk")  # sem arte armada: desarmada
+			_set_anim("crouch_walk")  # arte armada do Pacote Mundo
 		elif visual_weapon > 0:
 			_set_anim("crouch_hold")
 		else:
