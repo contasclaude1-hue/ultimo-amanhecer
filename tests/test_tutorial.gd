@@ -88,7 +88,7 @@ func _ready() -> void:
 		"menu: Pular tutorial + Selecionar fase (%s)" % str(labels))
 	check("Tutorial — Aprenda a jogar" in labels,
 		"seleção inclui o tutorial")
-	check(main.version_label.text == "Versão 0.2.0-rework",
+	check(main.version_label.text == "Versão 0.3.0-campanha",
 		"versão visível no menu: %s" % main.version_label.text)
 	get_tree().paused = false
 	main.queue_free()

@@ -173,7 +173,10 @@ func start_phase_music(phase: int) -> void:
 		return
 	_menu_player.stop()
 	_music_phase = phase
-	var key := "01_cidade" if phase == 1 else "02_hospital"
+	var keys := ["01_cidade", "02_hospital", "03_metro",
+		"04_industria", "05_ponte", "06_floresta", "07_base",
+		"08_laboratorio"]
+	var key: String = keys[clampi(phase, 1, 8) - 1]
 	var names := ["exploracao_loop", "perseguicao_stem_loop",
 		"combate_stem_loop"]
 	for i in 3:
@@ -224,13 +227,19 @@ func start_ambience(phase: int) -> void:
 	if _amb_phase == phase and _amb_players[0].playing:
 		return
 	_amb_phase = phase
-	var bed := "ambiente/fases/ambiente_01_cidade_loop.ogg" \
-		if phase == 1 else "ambiente/fases/ambiente_02_hospital_loop.ogg"
+	var beds := ["01_cidade", "02_hospital", "03_metro",
+		"04_industria", "05_ponte", "06_floresta", "07_base",
+		"08_laboratorio"]
+	var bed := "ambiente/fases/ambiente_%s_loop.ogg" \
+		% beds[clampi(phase, 1, 8) - 1]
 	_amb_players[0].stream = _stream(bed, true)
 	_amb_players[0].volume_db = -23.0
 	_amb_players[0].play()
-	var extra := "ambiente/loops/ambiente_vento_ruinas_loop.ogg" \
-		if phase == 1 else "ambiente/loops/ambiente_goteira_loop.ogg"
+	var extras := ["vento_ruinas", "goteira", "goteira",
+		"vento_ruinas", "vento_ruinas", "vento_ruinas",
+		"vento_ruinas", "goteira"]
+	var extra := "ambiente/loops/ambiente_%s_loop.ogg" \
+		% extras[clampi(phase, 1, 8) - 1]
 	_amb_players[1].stream = _stream(extra, true)
 	_amb_players[1].volume_db = -26.0
 	_amb_players[1].play()

@@ -65,8 +65,8 @@ func _ready() -> void:
 		"comeca desarmada, sem armas")
 	check(main.weapon_label.text == "Desarmada",
 		"HUD mostra Desarmada (%s)" % main.weapon_label.text)
-	check(get_tree().get_nodes_in_group("chest").size() == 10,
-		"10 baus (essencia + 7 armas + 2 municao)")
+	check(get_tree().get_nodes_in_group("chest").size() >= 4,
+		"baus da fase 1 (dinheiro+pistola+segredo+municao)")
 	await tap("weapon_8")
 	await frames(3)
 	check(player.current_weapon == 0, "tecla 8 sem desbloquear nao equipa")
@@ -161,7 +161,8 @@ func _ready() -> void:
 	check(main.toast_label.text.contains("Sem munição"),
 		"aviso sem municao (%s)" % main.toast_label.text)
 
-	await open_chest_at(1120)
+	player.unlock_weapon(2)  # loja/baú secreto na campanha
+	await frames(5)
 	check(player.current_weapon == 2 and player.mags[2] == 30,
 		"submetralhadora desbloqueada pente 30")
 	teleport(Vector2(500, 640))
@@ -178,7 +179,8 @@ func _ready() -> void:
 		or str(player.sprite.animation) == "submetralhadora__idle",
 		"sub sem fire_*: usa aim_* (%s)" % player.sprite.animation)
 
-	await open_chest_at(1550)
+	player.unlock_weapon(3)
+	await frames(5)
 	check(player.current_weapon == 3 and player.mags[3] == 6,
 		"espingarda desbloqueada pente 6")
 	teleport(Vector2(500, 640))

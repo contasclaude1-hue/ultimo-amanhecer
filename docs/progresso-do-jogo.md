@@ -718,3 +718,39 @@
   próprios de plataforma; tiles de subsolo/terra; placas de
   tutorial com texto grande na arte; SMG sem fire_*; preços da
   loja e chefões só em conceito (pendências antigas).
+
+## Mega atualização 0.3.0-campanha (15/12/2026 noite)
+- UI ~30% menor + HUD minimalista (ícones+números, sem frases
+  permanentes; dicas só tutorial/contextuais). Splash menor.
+- Campanha contínua tutorial->8 fases (Cidade/Hospital/Metrô/
+  Indústria/Ponte/Floresta/Base/Laboratório), arte/layouts do
+  Pacote Mundo (fases 3-8: 17 PNG cada), música/ambiente por fase,
+  seleção desbloqueada por progresso, Continuar campanha.
+- Persistência user://campanha.json: armas/munições/dinheiro/
+  essência/bandagens/kits/melhorias/baús abertos/documentos/
+  checkpoint; sem duplicar loot ao recarregar.
+- Economia: dinheiro (baús/zumbis/fases 60-300), essência
+  secundária. Loja: 7 armas progressivas ($0/180/260/380/520/
+  340/300, liberam fases 1-7; SMG baú secreto fase 3, besta fase 6),
+  munição $30, bandagem $25, kit $60, melhorias vida/pente/dano.
+- Opções: 5 sliders de volume c/ teste sonoro + toggles mira
+  laser e barras HP, salvos em user://opcoes.cfg.
+- Mira laser (cano->obstáculo), barra HP sobre zumbis, soco e
+  tiro agachado (pose crouch_hold; sem pose de soco agachado no
+  pacote — lacuna p/ ChatGPT), muzzle sincronizado com flip +
+  rastro curto (fim do rastro nas costas).
+- Mapas: parallax alinhado ao chão (sem faixa de céu), câmera
+  limit_bottom 800, subsolo claro, paredes de fosso encostadas,
+  água até as bordas. Screenshots conferidas (tutorial/laser/
+  fases 3/5/8/opções).
+- Testes ALL PASS: test_mega (8 fases, persistência, loja,
+  muzzle 7 armas x 4 direções, laser, agachado, HP), test_opcoes,
+  tutorial/armas/zumbis/combo/rework/mundo/direcao/fase2/audio/
+  updater. Backup pré-mega em ultimo-amanhecer-backup-2026-12-15-pre-mega.tar.gz.
+- Build Windows ultimo-amanhecer-mega-atualizacao-windows.zip
+  (exe PE32+ 266.457.392 + LEIA-ME). .pck OTA 182.242.544 bytes
+  sha256 a381e99b... pronto p/ Release v0.3.0-campanha; version.json
+  novo só publicar DEPOIS do asset existir (validar URL pública).
+- Pendências ChatGPT: chefões sem sprites, SMG fire_*, soco/tiro
+  agachado dedicados, plataformas móveis (não implementadas —
+  sem arte/mecânica dedicada nesta entrega).

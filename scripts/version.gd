@@ -4,12 +4,12 @@ extends RefCounted
 ## de atualização é um .pck (override via load_resource_pack)
 ## hospedado como asset de Release do mesmo repositório.
 
-const VERSION := "0.2.0-rework"
+const VERSION := "0.3.0-campanha"
 const VERSION_JSON_URL := "https://raw.githubusercontent.com/" \
 	+ "contasclaude1-hue/ultimo-amanhecer/main/version.json"
 
 
-# Compara "0.2.0-rework" x "0.3.0": -1 menor, 0 igual, 1 maior.
+# Compara "0.3.0-campanha" x "0.3.0": -1 menor, 0 igual, 1 maior.
 static func compare(a: String, b: String) -> int:
 	var pa := _parts(a)
 	var pb := _parts(b)

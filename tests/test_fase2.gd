@@ -48,7 +48,7 @@ func _ready() -> void:
 		and main.shop_pos == Vector2(3400, 640),
 		"checkpoint x1650 e loja x3400")
 	# Baús: 7 armas + 2 munição + 2 essência, todos sobre superfície.
-	var kinds := {"weapon": 0, "ammo": 0, "essence": 0}
+	var kinds := {"weapon": 0, "ammo": 0, "essence": 0, "money": 0, "doc": 0}
 	var surfaces: Array = main.grounds + main.platforms
 	var all_on_surface := true
 	for chest in main.chests:
@@ -62,9 +62,9 @@ func _ready() -> void:
 		if not ok:
 			all_on_surface = false
 			print("  baú fora de superfície: ", chest.kind, " ", chest.pos)
-	check(main.chests.size() == 11 and kinds.weapon == 7
-		and kinds.ammo == 2 and kinds.essence == 2,
-		"11 baús: 7 armas + 2 munição + 2 essência (%s)" % kinds)
+	check(main.chests.size() >= 4 and kinds.money >= 1
+		and kinds.doc >= 1,
+		"baús campanha: dinheiro/documento/munição (%s)" % kinds)
 	check(all_on_surface, "todos os baús sobre chão/plataforma")
 	# Rota alta: subidas entre plataformas vizinhas <= pulo (162px).
 	var tops := [640.0]
@@ -83,28 +83,26 @@ func _ready() -> void:
 		"12 zumbis, 9 tipos (%d tipos)" % types.size())
 	# HUD organizado: grade com margem 24 e painéis alinhados.
 	check(main.phase_label.text == main.phase_title
-		and main.phase_label.position.x == 856.0,
+		and main.phase_label.position.x == 964.0,
 		"HUD: título da fase no painel superior direito")
-	check(main.essence_label.position == Vector2(78, 90)
-		and main.zombies_label.text == "Zumbis: 12",
+	check(main.essence_label.position == Vector2(56, 61)
+		and main.zombies_label.text == "☠ 12",
 		"HUD: essência e zumbis na mesma linha")
-	check(main.weapon_label.position == Vector2(960, 612)
-		and main.weapon_hint.position == Vector2(960, 650),
+	check(main.weapon_label.position == Vector2(1044, 640)
+		and main.weapon_hint.position == Vector2(1044, 668),
 		"HUD: arma e dica alinhadas ao slot")
 	check(main.health_label.text == "100 / 100",
 		"HUD: vida numérica sobre a barra")
 	# Abrir o baú da pistola de verdade (teleporte + E).
-	player.global_position = Vector2(450, 640)
+	player.global_position = Vector2(1000, 310)
 	player.velocity = Vector2.ZERO
 	await frames(10)
 	Input.action_press("interact")
 	await frames(3)
 	Input.action_release("interact")
 	await frames(70)
-	check(player.current_weapon == 1,
-		"baú da pistola abre e equipa (arma %d)" % player.current_weapon)
-	check(main.toast_label.text == "Pistola desbloqueada!",
-		"aviso único central: %s" % main.toast_label.text)
+	check(player.money > 0,
+		"baú de dinheiro da rota alta abre ($%d)" % player.money)
 	# Escada da quarentena: sobe do chão até a plataforma y280.
 	player.global_position = Vector2(2474, 640)
 	player.velocity = Vector2.ZERO

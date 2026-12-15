@@ -326,15 +326,15 @@ func _test_hurt_stun() -> void:
 
 func _test_interact() -> void:
 	await settle(Vector2(330, 640))
-	var ess0: int = player.essence
+	var ess0: int = player.money
 	Input.action_press("interact")
 	await frames(3)
 	Input.action_release("interact")
 	var seen_interact := sprite.animation == "interact"
 	await frames(60)
 	check(seen_interact, "E perto do bau usa interact")
-	check(player.essence == ess0 + 5,
-		"bau deu +5 essencia (%d -> %d)" % [ess0, player.essence])
+	check(player.money > ess0,
+		"bau deu dinheiro (%d -> %d)" % [ess0, player.money])
 	check(main.chest_opened, "bau abriu (mudou de cor)")
 
 

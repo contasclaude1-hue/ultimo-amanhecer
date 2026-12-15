@@ -32,8 +32,9 @@ func launch(direction: Vector2, p_damage: int = 15,
 	trail.texture = load("res://assets/efeitos/arsenal/%s" %
 		("efeito_rastro_liberacao_besta_00.png" if bolt
 		else "efeito_rastro_bala_00.png"))
-	trail.offset = Vector2(-160, 0)
-	trail.scale = Vector2.ONE * 0.5
+	# Rastro curto: nunca atravessa o corpo para trás do cano.
+	trail.offset = Vector2(-52, 0)
+	trail.scale = Vector2.ONE * 0.3
 	trail.z_index = -1
 	add_child(trail)
 

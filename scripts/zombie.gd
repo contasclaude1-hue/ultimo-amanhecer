@@ -62,6 +62,11 @@ const TYPE_NAMES := {
 const NAME_FONT := preload(
 	"res://assets/mundo/interface/fontes/DejaVuSans-Bold.ttf")
 var name_label: Label
+var hp_bar_bg: Polygon2D
+var hp_bar_fg: Polygon2D
+var _hp_show_timer := 0.0
+var hp_bars_enabled := true
+var _hp_cfg_timer := 0.0
 var _gemido_timer := randf_range(3.0, 9.0)
 var _passo_timer := 0.0
 
@@ -118,6 +123,7 @@ func _ready() -> void:
 	_build_body_shape()
 	_build_stars()
 	_build_name_label()
+	_build_hp_bar()
 	_build_sprite_frames()
 	sprite.scale = Vector2.ONE * VISUAL_SCALE
 	# Canvas 512x448, pivô (256,400): centro do sprite fica 88px
@@ -222,7 +228,48 @@ func apply_stun(duration: float) -> void:
 	_play("stun", true)
 
 
+func hp_fraction() -> float:
+	return clampf(float(health) / float(maxi(max_health, 1)), 0.0, 1.0)
+
+
+func _build_hp_bar() -> void:
+	var w := 84.0 if zombie_type in ["tanque", "mutante_especial"] else 56.0
+	var y: float = -cfg.hurt.y - 18.0
+	hp_bar_bg = Polygon2D.new()
+	hp_bar_bg.polygon = PackedVector2Array([Vector2(-w/2,y),Vector2(w/2,y),Vector2(w/2,y+7),Vector2(-w/2,y+7)])
+	hp_bar_bg.color = Color(0, 0, 0, 0.72)
+	hp_bar_bg.z_index = 7
+	hp_bar_bg.visible = false
+	add_child(hp_bar_bg)
+	hp_bar_fg = Polygon2D.new()
+	hp_bar_fg.z_index = 7
+	hp_bar_fg.visible = false
+	add_child(hp_bar_fg)
+	_refresh_hp_bar()
+
+
+func _refresh_hp_bar() -> void:
+	if hp_bar_fg == null:
+		return
+	var w := 84.0 if zombie_type in ["tanque", "mutante_especial"] else 56.0
+	var y: float = -cfg.hurt.y - 18.0
+	var f := hp_fraction()
+	hp_bar_fg.polygon = PackedVector2Array([Vector2(-w/2+1,y+1),Vector2(-w/2+1+(w-2)*f,y+1),Vector2(-w/2+1+(w-2)*f,y+6),Vector2(-w/2+1,y+6)])
+	hp_bar_fg.color = Color(0.25,0.9,0.3) if f > 0.55 else (Color(0.95,0.8,0.2) if f > 0.28 else Color(0.95,0.25,0.2))
+
+
 func _physics_process(delta: float) -> void:
+	_hp_cfg_timer -= delta
+	if _hp_cfg_timer <= 0.0:
+		_hp_cfg_timer = 0.5
+		var cfgf := ConfigFile.new()
+		if cfgf.load("user://opcoes.cfg") == OK:
+			hp_bars_enabled = bool(cfgf.get_value("jogabilidade", "barras_hp", true))
+	_hp_show_timer = maxf(_hp_show_timer - delta, 0.0)
+	var show_hp := hp_bars_enabled and not dead and (_hp_show_timer > 0.0 or aggro)
+	if hp_bar_bg:
+		hp_bar_bg.visible = show_hp
+		hp_bar_fg.visible = show_hp
 	if name_label:
 		name_label.visible = not dead and is_instance_valid(player) \
 			and (aggro or global_position.distance_to(
@@ -398,6 +445,11 @@ func take_damage(amount: int, direction: Vector2) -> void:
 		_spawn_fx(["zumbi_fx_blindagem_00.png", "zumbi_fx_blindagem_01.png"],
 			global_position + Vector2(facing * 30.0, -110), 0.28)
 	health -= final_amount
+	_hp_show_timer = 4.0
+	_refresh_hp_bar()
+	if hp_bar_bg and hp_bars_enabled:
+		hp_bar_bg.visible = true
+		hp_bar_fg.visible = true
 	Audio.play("zumbi_%s_atingido_%s" % [audio_name(),
 		"tiro" if direction.length() < 2.0 else "soco"],
 		global_position)
@@ -418,6 +470,9 @@ func take_damage(amount: int, direction: Vector2) -> void:
 
 func _die() -> void:
 	dead = true
+	if hp_bar_bg:
+		hp_bar_bg.visible = false
+		hp_bar_fg.visible = false
 	collision_layer = 0
 	collision_mask = 0
 	if hurtbox:

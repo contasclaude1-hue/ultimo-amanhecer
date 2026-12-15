@@ -105,7 +105,13 @@ const BulletScript := preload("res://scripts/bullet.gd")
 const CasingScript := preload("res://scripts/casing.gd")
 
 var health := MAX_HEALTH
+var max_health := MAX_HEALTH  # melhoria de vida aumenta
 var essence := 0
+var money := 0  # dinheiro do jogo (moeda da loja)
+var bandages := 1
+var kits := 0
+var mag_bonus := 0  # melhoria de pente
+var damage_bonus := 0  # melhoria de dano
 # Armas: 0 = desarmada, 1-7 = WeaponData.ORDER. Munição por arma.
 var unlocked: Array[bool] = [false, false, false, false, false, false, false, false]
 var mags: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]
@@ -138,6 +144,12 @@ var water_rects: Array = [water_rect]
 
 # Estados/mecânicas (expostos para testes).
 var crouching := false
+var attack_crouched := false
+var laser_enabled := true
+var _laser: Line2D
+var _laser_dot: Polygon2D
+var _laser_cfg_timer := 0.0
+var laser_end_global := Vector2.ZERO
 var climbing := false
 var in_water := false
 var submerged := false
@@ -396,6 +408,7 @@ func _update_facing(direction: float, locked: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_laser(delta)
 	_update_environment(delta)
 	_update_timers(delta)
 
@@ -719,7 +732,7 @@ func _update_blocking(locked: bool) -> void:
 func _update_crouch(locked: bool) -> void:
 	var was_crouching := crouching
 	crouching = not locked and is_on_floor() and not climbing and not in_water \
-		and not blocking and attack_timer <= 0.0 \
+		and not blocking and (attack_timer <= 0.0 or attack_crouched) \
 		and Input.is_action_pressed("crouch")
 	if crouching != was_crouching and is_on_floor():
 		Audio.play("luna_agachar" if crouching else "luna_levantar",
@@ -784,7 +797,7 @@ func _update_timers(delta: float) -> void:
 		reload_timer -= delta
 		if reload_timer <= 0.0 and _reload_pending:
 			_reload_pending = false
-			var mag_size: int = weapon_stats(_reload_weapon)["mag"]
+			var mag_size: int = int(weapon_stats(_reload_weapon)["mag"]) + mag_bonus
 			var need := mag_size - mags[_reload_weapon]
 			var moved := mini(need, reserves[_reload_weapon])
 			mags[_reload_weapon] += moved
@@ -864,11 +877,18 @@ func _texture_point(src: Vector2) -> Vector2:
 
 func muzzle_global() -> Vector2:
 	# Boca do cano da pose de mira atual (pontos_visuais do pacote).
+	# flip sincronizado com a mira ANTES de calcular: sem isso o
+	# clarão/bala nascia nas costas ao cruzar a direção.
+	_face_toward_aim()
+	sprite.flip_h = facing < 0
 	var key := weapon_key(current_weapon)
 	var state := _aim_state(_aim_direction())
 	var pt: Vector2 = WeaponData.MUZZLE[key].get(state,
 		WeaponData.MUZZLE[key]["aim_horizontal"])
-	return global_position + _texture_point(pt)
+	var out := global_position + _texture_point(pt)
+	if crouching:
+		out.y += 36.0  # pose agachada armada: cano mais baixo
+	return out
 
 
 func equip_weapon(which: int) -> void:
@@ -905,7 +925,7 @@ func unlock_weapon(id: int) -> void:
 		return
 	unlocked[id] = true
 	_ensure_weapon_frames(id)
-	mags[id] = int(stats["mag"])
+	mags[id] = int(stats["mag"]) + mag_bonus
 	reserves[id] += int(stats["unlock_reserve"])
 	current_weapon = id
 	visual_weapon = id
@@ -940,7 +960,7 @@ func add_ammo(amount: int, announce: bool = false, weapon_id: int = -1) -> void:
 
 
 func add_heal(amount: int) -> void:
-	health = mini(MAX_HEALTH, health + amount)
+	health = mini(max_health, health + amount)
 	Audio.play("item_kit_medico" if amount >= 50 else "item_bandagem",
 		global_position)
 	notify.emit("+%d de vida" % amount)
@@ -956,6 +976,14 @@ func _apply_chest(chest: Node) -> void:
 			unlock_weapon(int(chest.get_meta("weapon_id")))
 		"pistol":
 			unlock_weapon(1)
+		"money":
+			var amount := int(chest.get_meta("amount")) \
+				if chest.has_meta("amount") else 30
+			money += amount
+			Audio.play("item_pegar_essencia", global_position)
+			notify.emit("+%d de dinheiro" % amount)
+		"doc":
+			notify.emit("Documento coletado!")
 		"ammo":
 			var id := current_weapon if current_weapon > 0 \
 				else highest_unlocked()
@@ -998,7 +1026,7 @@ func try_fire() -> bool:
 	fire_timer = float(stats["cooldown"])
 	mags[id] -= 1
 	shots_fired += 1
-	last_shot_damage = int(stats["damage"])
+	last_shot_damage = int(stats["damage"]) + damage_bonus
 	land_timer = 0.0
 	var dir := _aim_direction()
 	_face_toward_aim()
@@ -1023,9 +1051,9 @@ func try_fire() -> bool:
 			if spread > 0.0 else dir
 		var bullet := Node2D.new()
 		bullet.set_script(BulletScript)
-		bullet.global_position = muzzle
+		bullet.global_position = muzzle + shot_dir * 12.0
 		get_parent().add_child(bullet)
-		bullet.launch(shot_dir, int(stats["damage"]),
+		bullet.launch(shot_dir, int(stats["damage"]) + damage_bonus,
 			float(stats["bullet_speed"]), weapon_key(id) == "besta")
 		last_bullet = bullet
 	# Clarão/rastro de liberação + fumaça do pacote (besta: sem
@@ -1085,7 +1113,7 @@ func start_reload() -> bool:
 		return false
 	var id := current_weapon
 	var stats := weapon_stats(id)
-	if mags[id] >= int(stats["mag"]):
+	if mags[id] >= int(stats["mag"]) + mag_bonus:
 		return false
 	if reserves[id] <= 0:
 		if _dry_msg_timer <= 0.0:
@@ -1141,6 +1169,8 @@ func _cancel_reload() -> void:
 
 
 func _start_attack() -> void:
+	attack_crouched = crouching or (is_on_floor()
+		and Input.is_action_pressed("crouch"))
 	_equip_anim_timer = 0.0
 	if combo_window_timer <= 0.0:
 		combo_index = 0
@@ -1153,7 +1183,12 @@ func _start_attack() -> void:
 	_squash = -0.08
 	if is_on_floor():
 		velocity.x += float(facing) * (150.0 if combo_index < 2 else 190.0)
-	_play_state("kick" if combo_index == 2 else "punch")
+	if attack_crouched:
+		# Sem pose de soco agachado no pacote: pose agachada
+		# (armada se houver) + hitbox baixa. Lacuna p/ ChatGPT.
+		_play_state("crouch_hold" if visual_weapon > 0 else "crouch")
+	else:
+		_play_state("kick" if combo_index == 2 else "punch")
 	Audio.play("combate_chute_ar" if combo_index == 2
 		else "combate_soco_ar", global_position)
 	Audio.play("luna_esforco_chute" if combo_index == 2
@@ -1181,7 +1216,7 @@ func _apply_melee_hit() -> void:
 				Vector2(float(facing) * COMBO_KNOCKBACK[idx], -0.25 if idx < 2 else -0.55))
 			Audio.play("combate_chute_impacto" if idx == 2
 				else "combate_soco_impacto", enemy.global_position)
-			_spawn_impact(enemy.global_position + Vector2(0, -92), Color(1.0, 0.92, 0.65))
+			_spawn_impact(enemy.global_position + Vector2(0, -40 if attack_crouched else -92), Color(1.0, 0.92, 0.65))
 			if idx == 2:
 				_screen_shake()
 
@@ -1292,7 +1327,7 @@ func add_essence(amount: int) -> void:
 func respawn(at_position: Vector2) -> void:
 	global_position = at_position
 	velocity = Vector2.ZERO
-	health = MAX_HEALTH
+	health = max_health
 	dead = false
 	in_water = false
 	submerged = false
@@ -1358,9 +1393,13 @@ func _update_animation(direction: float) -> void:
 		if sprite.animation != reload_anim:
 			sprite.play(reload_anim)
 		return
-	if current_weapon > 0 and is_on_floor() and not crouching \
+	if current_weapon > 0 and is_on_floor() \
 			and not blocking and attack_timer <= 0.0 \
 			and (_aim_hold_timer > 0.0 or Input.is_action_pressed("attack")):
+		if crouching:
+			_face_toward_aim()
+			_set_anim("crouch_hold")
+			return
 		# Pose de mira do pacote (5 direções) seguindo o mouse.
 		var dir := _aim_direction()
 		_face_toward_aim()
@@ -1551,3 +1590,68 @@ func _update_audio_steps(delta: float, direction: float) -> void:
 		else:
 			Audio.play("luna_corrida_asfalto", global_position)
 			_step_timer = 0.33
+
+
+func use_bandage() -> bool:
+	if bandages <= 0 or dead or health >= max_health:
+		return false
+	bandages -= 1
+	add_heal(25)
+	return true
+
+
+func use_kit() -> bool:
+	if kits <= 0 or dead or health >= max_health:
+		return false
+	kits -= 1
+	add_heal(50)
+	return true
+
+func _build_laser() -> void:
+	if _laser != null:
+		return
+	_laser = Line2D.new()
+	_laser.width = 2.0
+	_laser.default_color = Color(1.0, 0.15, 0.2, 0.55)
+	_laser.z_index = 8
+	_laser.visible = false
+	add_child(_laser)
+	_laser_dot = Polygon2D.new()
+	_laser_dot.polygon = PackedVector2Array([Vector2(-4,0),Vector2(0,-4),Vector2(4,0),Vector2(0,4)])
+	_laser_dot.color = Color(1.0, 0.2, 0.25, 0.9)
+	_laser_dot.z_index = 8
+	_laser_dot.visible = false
+	add_child(_laser_dot)
+
+
+func laser_visible_now() -> bool:
+	return laser_enabled and current_weapon > 0 and not dead \
+		and reload_timer <= 0.0 and not blocking and not climbing \
+		and not in_water and attack_timer <= 0.0
+
+
+func _update_laser(delta: float) -> void:
+	_build_laser()
+	_laser_cfg_timer -= delta
+	if _laser_cfg_timer <= 0.0:
+		_laser_cfg_timer = 0.5
+		var cfg := ConfigFile.new()
+		if cfg.load("user://opcoes.cfg") == OK:
+			laser_enabled = bool(cfg.get_value("jogabilidade", "laser", true))
+	if not laser_visible_now():
+		_laser.visible = false
+		_laser_dot.visible = false
+		return
+	var dir := _aim_direction()
+	var from := muzzle_global()
+	var to := from + dir * 900.0
+	var query := PhysicsRayQueryParameters2D.create(from, to, 1 | 32)
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+	query.exclude = [get_rid()]
+	var hit := get_world_2d().direct_space_state.intersect_ray(query)
+	laser_end_global = hit.position if not hit.is_empty() else to
+	_laser.points = PackedVector2Array([to_local(from), to_local(laser_end_global)])
+	_laser.visible = true
+	_laser_dot.position = to_local(laser_end_global)
+	_laser_dot.visible = true
