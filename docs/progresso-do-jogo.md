@@ -77,3 +77,11 @@
 - Folha de contato ampliada (claro+escuro) e GIFs: ~/workspace/goals/jogo-2d-a-mensageira-da-cura/files/contato-animacoes-luna.png, luna-idle-12.gif, luna-combo-12.gif.
 - Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-animacoes-fluidas-windows.zip.
 - Limitação: a jaqueta do idle continua creme (folha antiga) enquanto soco/chute/corrida são verdes; cenário de formas simples e sem som.
+
+## Etapa 2 — skin unificada + fluidez máxima (feedback do Maycon, 15/12/2026)
+- Feedback: "a personagem parada é uma skin, e batendo, movimento é outra skin — vamos deixar mais fluido, deixa 60 frames"; reforço: "ela parada, continua com bug visual no rosto, corrija".
+- Skin unificada: idle regenerado a partir da referência do combate (mesma Luna: jaqueta VERDE remendada, mochila com 2 frascos azuis, rabo de cavalo longo, veias azuis, mesmas proporções da corrida/soco/chute). Rosto verificado ampliado quadro a quadro (sobrancelha/olho/nariz/boca limpos, sem piscada pintada); interpolação rígida (translação/escala/rotação mínimas) sem deformar o rosto e sem crossfade, para não criar membros fantasma.
+- Decisão técnica "60 frames": idle com 60 quadros reais a 30fps (ciclo de 2s); soco/chute/corrida com 30 quadros a 60fps (golpe mantém 0,50s — 60 quadros num golpe de 0,5s exigiria 120fps, acima da tela de 60Hz, ou golpe de 1s lento demais); pulo/queda expandidos para 24 quadros a 60fps. Quadros intermediários gerados por transformações rígidas suaves entre quadros-chave (sem morphing/crossfade, que criavam fantasmas), PNGs quantizados para não inflar o projeto.
+- Verificação: folha de contato com todas as animações + zoom do rosto do idle (contato-skin-unificada.png) e GIFs luna-idle-60.gif / luna-combo-60fps.gif na pasta do goal.
+- Testes headless: test_skin60 (idle 60 ciclando todos, sem salto), test_combo e test_melhorias ALL PASS; cena principal 300 frames sem erros.
+- Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-skin-unificada-windows.zip.

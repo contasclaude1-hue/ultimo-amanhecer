@@ -4,7 +4,7 @@ Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
 atravessa as ruínas de uma cidade pós-apocalíptica.
 
 ## Como jogar
-- **Windows:** baixe o ZIP da Etapa 2 (animações fluidas), extraia e dê dois cliques em
+- **Windows:** baixe o ZIP da Etapa 2 (skin unificada), extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
@@ -21,7 +21,7 @@ atravessa as ruínas de uma cidade pós-apocalíptica.
 - Movimentação precisa estilo Celeste: coyote time, jump buffer, pulo de
   altura variável e dash (Etapa 1).
 - **Ataque básico (clique esquerdo):** combo de soco → soco → chute com
-  animações desenhadas à mão do corpo inteiro (12 quadros cada a 24fps, bem fluidas),
+  animações desenhadas à mão do corpo inteiro (30 quadros cada a 60fps),
   clicando em sequência para encadear; socos causam 8 de dano e o chute
   14 com empurrão forte e leve tremida de tela, sem custo de mana.
   (O cano de metal desenhado por código foi removido: o braço do golpe
@@ -36,9 +36,9 @@ atravessa as ruínas de uma cidade pós-apocalíptica.
   escapar do golpe), reage ao dano com flash e recuo; morre com 3 tiros e
   solta essência que voa até a Luna. São 4 na fase de teste. A hitbox
   cobre o corpo inteiro, incluindo a cabeça.
-- **Luna:** rabo de cavalo longo balançando na corrida, no pulo e na queda,
+- **Luna (skin única em todas as animações):** jaqueta verde remendada, mochila com frascos azuis e rabo de cavalo longo balançando na corrida, no pulo e na queda,
   com inclinação do corpo e squash & stretch ao pousar/pular/dash.
-  Parada, ela respira: idle de 12 quadros a 10fps em ciclo suave (peito sobe e
+  Parada, ela respira: idle de 60 quadros a 30fps (ciclo de 2s) em ciclo suave (peito sobe e
   desce, rabo de cavalo balança) com micro-movimento contínuo.
 - Dano na Luna: flash vermelho, empurrão e breve invencibilidade.
   Se a vida zerar, ela renasce no início (essência mantida).

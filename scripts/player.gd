@@ -31,7 +31,7 @@ const INVINCIBLE_TIME := 0.8
 const COMBO_DAMAGE := [8, 8, 14]
 const COMBO_KNOCKBACK := [1.1, 1.1, 2.4]
 const COMBO_RANGE := [118.0, 118.0, 138.0]
-const ATTACK_DURATION := 0.50  # 12 quadros a 24fps
+const ATTACK_DURATION := 0.50  # 30 quadros a 60fps
 const ATTACK_IMPACT_TIME := 0.18  # quadro do impacto (braço/perna estendidos)
 const COMBO_WINDOW := 0.55  # janela para encadear o próximo golpe
 const MELEE_HEIGHT := 118.0
@@ -74,22 +74,22 @@ func _ready() -> void:
 
 func _build_sprite_frames() -> void:
 	var frames := SpriteFrames.new()
-	_add_animation(frames, "idle", "idle", 12, 10.0)
-	_add_animation(frames, "run", "run", 8, 14.0)
+	_add_animation(frames, "idle", "idle", 60, 30.0)
+	_add_animation(frames, "run", "run", 30, 60.0)
 	# jump usa os quadros de impulso/subida; fall usa o de queda.
 	frames.add_animation("jump")
-	frames.set_animation_speed("jump", 8.0)
+	frames.set_animation_speed("jump", 60.0)
 	frames.set_animation_loop("jump", false)
-	frames.add_frame("jump", load("res://assets/sprites/luna_jump_1.png"))
-	frames.add_frame("jump", load("res://assets/sprites/luna_jump_2.png"))
+	for i in range(6, 18):
+		frames.add_frame("jump", load("res://assets/sprites/luna_jump_%d.png" % i))
 	frames.add_animation("fall")
-	frames.set_animation_speed("fall", 7.0)
+	frames.set_animation_speed("fall", 60.0)
 	frames.set_animation_loop("fall", true)
-	frames.add_frame("fall", load("res://assets/sprites/luna_jump_2.png"))
-	frames.add_frame("fall", load("res://assets/sprites/luna_jump_3.png"))
-	_add_animation(frames, "punch", "punch", 12, 24.0)
+	for i in range(18, 24):
+		frames.add_frame("fall", load("res://assets/sprites/luna_jump_%d.png" % i))
+	_add_animation(frames, "punch", "punch", 30, 60.0)
 	frames.set_animation_loop("punch", false)
-	_add_animation(frames, "kick", "kick", 12, 24.0)
+	_add_animation(frames, "kick", "kick", 30, 60.0)
 	frames.set_animation_loop("kick", false)
 	sprite.sprite_frames = frames
 
@@ -346,10 +346,10 @@ func _update_sprite_motion(delta: float) -> void:
 	var bob := 0.0
 	var tilt := 0.0
 	if sprite.animation == "idle" and is_on_floor() and absf(velocity.x) <= 40.0:
-		# Respiração contínua sincronizada com o ciclo de 8 quadros:
+		# Respiração contínua sincronizada com o ciclo de 60 quadros:
 		# escala Y sutil, oscilação de ~1px e inclinação mínima, para
 		# a Luna parada parecer viva e não um PNG trocando de posição.
-		var phase := (float(sprite.frame) + sprite.frame_progress) / 8.0 * TAU
+		var phase := (float(sprite.frame) + sprite.frame_progress) / 60.0 * TAU
 		var breath := sin(phase)
 		stretch_y *= 1.0 + breath * 0.009
 		stretch_x *= 1.0 - breath * 0.004
