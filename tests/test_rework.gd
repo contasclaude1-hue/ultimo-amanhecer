@@ -52,7 +52,7 @@ func _ready() -> void:
 	player = main.get_node("Player")
 	sprite = player.get_node("AnimatedSprite2D")
 	var zombies := get_tree().get_nodes_in_group("enemy")
-	check(zombies.size() == 4, "4 zumbis na fase")
+	check(zombies.size() == 9, "9 zumbis na fase")
 	for z in zombies:
 		z.set_physics_process(false)  # congela IA durante os testes
 	var motion := InputEventMouseMotion.new()
@@ -414,4 +414,4 @@ func _test_victory_clear(zombies: Array) -> void:
 			saw_victory = true
 			break
 	check(main.victory_shown and saw_victory,
-		"derrotar os 4 zumbis toca victory")
+		"derrotar os 9 zumbis toca victory")

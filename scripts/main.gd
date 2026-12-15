@@ -321,13 +321,31 @@ func _ready_etapa2() -> void:
 	player.victory_started.connect(_on_victory_started)
 
 
+# Os 9 tipos do pacote do ChatGPT, do comum ao mutante, sem bloquear
+# o baú da pistola (x=820): o primeiro zumbi continua depois dele.
+const ZOMBIE_SPAWNS := [
+	["comum", 950], ["comum_enfermeira", 1180], ["corredor", 1620],
+	["rastejante", 1880], ["cuspidor", 2140], ["explosivo", 2400],
+	["blindado", 2640], ["tanque", 2900], ["mutante_especial", 3140],
+]
+const ZOMBIE_NAMES := {
+	"comum": "Zumbi comum", "comum_enfermeira": "Enfermeira",
+	"corredor": "Corredor", "rastejante": "Rastejante",
+	"cuspidor": "Cuspidor", "explosivo": "Explosivo",
+	"blindado": "Blindado", "tanque": "Tanque",
+	"mutante_especial": "Mutante",
+}
+
+
 func _spawn_zombies() -> void:
-	for pos in [Vector2(950, 640), Vector2(1800, 640), Vector2(2500, 640), Vector2(3050, 640)]:
+	for entry in ZOMBIE_SPAWNS:
 		var zombie := ZombieScene.instantiate()
-		zombie.position = pos
+		zombie.zombie_type = entry[0]
+		zombie.position = Vector2(entry[1], 640)
 		add_child(zombie)
 		zombies_remaining += 1
 		zombie.died.connect(_on_zombie_died)
+		_sign(ZOMBIE_NAMES[entry[0]], Vector2(entry[1] - 42, 420))
 
 
 func _build_hud() -> void:

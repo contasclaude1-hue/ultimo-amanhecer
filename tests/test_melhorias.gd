@@ -16,7 +16,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var player = main.get_node("Player")
 	var zombies = get_tree().get_nodes_in_group("enemy")
-	check(zombies.size() == 4, "4 zumbis presentes (%d)" % zombies.size())
+	check(zombies.size() == 9, "9 zumbis presentes (%d)" % zombies.size())
 	var zombie = zombies[0]
 
 	# Animacao de andar avanca (nao travada).
@@ -63,7 +63,7 @@ func _ready() -> void:
 	zombie.stagger_timer = 0.0
 	var essence_before: int = player.essence
 	_fire(Vector2(650, 640 - 95))
-	await _wait(2.5)
+	await _wait(4.0)  # morte completa (1s) + essencia voando
 	check(player.essence > essence_before,
 		"zumbi morreu e essencia foi coletada (%d -> %d)" % [essence_before, player.essence])
 

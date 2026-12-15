@@ -125,7 +125,7 @@ func _ready() -> void:
 	await frames(20)
 	check(z.dead or z.health <= 0,
 		"segundo tiro (cabeca) matou: 2 tiros de 15 (vida %d)" % z.health)
-	await frames(80)
+	await frames(150)  # animacao de morte completa antes do drop
 	check(player.essence >= 1, "essencia coletada ao matar (%d)" % player.essence)
 
 	# --- Semiautomático: segurar o clique não metralha ---
@@ -202,7 +202,7 @@ func _ready() -> void:
 	player.fire_timer = 0.0
 	player.aim_override = Vector2(1, -0.25)
 	await tap("attack")
-	await frames(30)
+	await frames(100)  # morte completa antes de dropar
 	var drops := get_tree().get_nodes_in_group("ammo_drop")
 	check(drops.size() >= 1, "zumbi morto dropou caixa de municao")
 	var reserve2: int = player.ammo_reserve

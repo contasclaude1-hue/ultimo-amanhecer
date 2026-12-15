@@ -1,5 +1,12 @@
-# O Último Amanhecer — sistema de armas
+# O Último Amanhecer — zumbis novos + sistema de armas
 
+> **15/12/2026 (zumbis):** pacote do ChatGPT v3.0 integrado — **9 tipos**
+> (comum, enfermeira, corredor, rastejante, cuspidor, explosivo,
+> blindado, tanque e mutante), 358 sprites com spawn/patrulha/alerta/
+> perseguição/ataque/hit/stun/morte. Comum intacto (30 HP, dano 10);
+> especiais pelos multiplicadores sugeridos no pacote. Cuspidor cospe
+> à distância, explosivo explode ao morrer, blindado reduz dano frontal.
+>
 > **15/12/2026 (armas):** magia removida (sem bola de fogo/mana).
 > Luna começa só no soco/chute; armas são drops em baús — a primeira
 > é a **pistola** (baú em x=820), com balas de verdade, recarga e
@@ -14,7 +21,7 @@ atravessa as ruínas de uma cidade pós-apocalíptica, com mecânicas jogáveis
 para todas as animações na fase de teste.
 
 ## Como jogar
-- **Windows:** baixe o ZIP das armas, extraia e dê dois cliques em
+- **Windows:** baixe o ZIP dos zumbis, extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
@@ -43,7 +50,7 @@ para todas as animações na fase de teste.
   **pistola x=820** (desbloqueia: pente 12 + 24 de reserva),
   munição x=1700 e x=2700 (+24 cada)
 - **V** — comemoração de vitória (debug; também toca ao derrotar os
-  4 zumbis da fase)
+  9 zumbis da fase)
 
 Munição: pente de 12 + reserva (HUD inferior direito, ex. "12 / 36").
 Zumbi morto solta essência e, com a pistola desbloqueada, tem 60% de

@@ -296,3 +296,57 @@
 - Limitações honestas: pistola e punho são desenho por código sobre o
   sprite (não arte do ChatGPT); em ângulos extremos da mira o punho
   desenhado é uma aproximação; sem som, como antes.
+
+## 15/12/2026 — Pacote de zumbis do ChatGPT v3.0 integrado
+
+- ZIP recebido na pasta LUNA do Drive (74.266.166 bytes, 532 arquivos:
+  429 PNG, 34 JSON, 5 MD, 2 MP4, 1 PY não executado). Conteúdo: 9 tipos
+  (comum 70 sprites; enfermeira, corredor, tanque, cuspidor, explosivo,
+  rastejante, blindado e mutante 36 cada = 358 corpos), 20 efeitos
+  separados, fichas-mestras, animacoes.json por tipo (ticks a 60Hz,
+  pivô 256,400, escala 0,5) e catalogo.json com multiplicadores
+  sugeridos. Extraído em `~/workspace/ultimo-amanhecer-pacote-zumbis/`.
+- Auditoria: todos 512×448 RGBA, transparência real, margem ≥4px,
+  358 hashes únicos (zero duplicatas), pés na linha y≈394-405 do canvas,
+  alturas em tela @0,5: comum 161-173px (Luna ~167), tanque até 192,
+  rastejante 68-78. Folha de contato inspecionada: identidade consistente
+  por tipo, poses reais de spawn/walk/alert/chase/attack/hit/stun/death.
+  Goal files/contato-pacote-zumbis.png.
+- Integração: sprites antigos (12) removidos; novos em
+  `assets/sprites/zumbis/<tipo>/`, efeitos em `assets/efeitos/zumbis/`,
+  fichas em `assets/modelo/zumbis/`, timings gerados em
+  `scripts/zombie_data.gd`. `scripts/zombie.gd` reescrito por tipo:
+  spawn com poeira, patrulha walk, alerta, chase, ataque com antecipação
+  (comum 0,28s), hit, stun com estrelas do pacote, morte completa
+  (1,0-1,3s) antes de dropar essência/munição e sumir. Hurtbox por tipo
+  cobrindo cabeça-pés (rastejante baixa e larga).
+- Números: comum intacto (30 HP, dano 10, patrulha 45, perseguição base
+  105px/s × ritmo 0,85-1,2 — o código já era 105, não 95; mantido).
+  Especiais pelos multiplicadores do catalogo.json arredondados
+  (sugestão do pacote, ajustável): enfermeira 30/10, corredor 20 HP
+  dano 9 perseguição 189, tanque 90/15/58 windup 0,45, cuspidor 24/8/79
+  + cuspe em arco a 170-430px (dano 8, recarga 2,2s), explosivo 33/10/79
+  + explosão ao morrer (raio 125, dano 20), rastejante 18/8/89,
+  blindado 54/12/68 + dano frontal -50% com fx de blindagem,
+  mutante 84/17/131 alcance 112 + rastro fx.
+- Fase: 9 zumbis distribuídos x950 comum (depois do baú da pistola
+  x820), 1180 enfermeira, 1620 corredor, 1880 rastejante, 2140 cuspidor,
+  2400 explosivo, 2640 blindado, 2900 tanque, 3140 mutante, com placas
+  de nome. Vitória ao derrotar os 9.
+- Testes headless: novo `test_zumbis` ALL PASS (9 tipos/quadros/escala,
+  números, patrulha/alerta/chase/ataque 10, tiro corpo+cabeça mata em 2,
+  hit/death, drop pós-morte, combo mata enfermeira, cuspe, blindagem
+  frontal/costas, explosão 20); `test_armas`, `test_combo`,
+  `test_melhorias`, `test_rework` ALL PASS (contagens 4→9 e esperas de
+  morte/drop ajustadas); importação OK; cena principal 300 frames sem erros.
+- Vídeo 60fps (Movie Maker, 1336 quadros, 22,3s): goal
+  files/prova-zumbis.mp4 — patrulha/alerta/perseguição/ataque do comum,
+  morte por 2 tiros, combo na enfermeira, corredor, cuspe, explosão e
+  desfile rastejante/blindado/tanque/mutante. Quadros inspecionados.
+- Build somente Windows: `ultimo-amanhecer-zumbis-windows.zip`.
+- Limitações honestas: arte semirrealista dos zumbis contrasta com a Luna
+  pintada (direção "terror alto" do pacote); tipos novos têm só 3 poses
+  de idle/alert/hit/stun/death e 6 de locomoção (menos fluidos que o
+  comum); spawn dos tipos novos reusa os mesmos 3 desenhos nos dois
+  modos; números dos especiais são a sugestão do pacote, não balanceamento
+  aprovado; sem som; cenário continua simples.
