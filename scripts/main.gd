@@ -1,7 +1,9 @@
 extends Node2D
-## Fase de teste — rework de animações da Luna — ruínas ao amanhecer.
+## Fase de teste — sistema de armas da Luna — ruínas ao amanhecer.
 ## Cenário montado por código: parallax, plataformas, escada (x≈620),
-## piscina no buraco do chão (x1300-1450) e baú (x=360).
+## piscina no buraco do chão (x1300-1450) e baús: essência (x=360),
+## pistola (x=820, após a escada e antes do 1º zumbi) e munição
+## (x=1700 e x=2700).
 
 const GROUND_COLOR := Color(0.23, 0.18, 0.16)
 const PLATFORM_COLOR := Color(0.32, 0.25, 0.21)
@@ -9,6 +11,9 @@ const PLATFORM_TOP := Color(0.45, 0.5, 0.3)
 const LADDER_RECT := Rect2(596, 520, 48, 120)
 const WATER_RECT := Rect2(1305, 652, 140, 208)
 const CHEST_POS := Vector2(360, 640)
+const PISTOL_CHEST_POS := Vector2(820, 640)
+const AMMO_CHEST_POS := [Vector2(1700, 640), Vector2(2700, 640)]
+const PistolScript := preload("res://scripts/pistol.gd")
 
 
 func _ready() -> void:
@@ -101,7 +106,7 @@ func _build_level() -> void:
 	_decorate()
 	_build_ladder()
 	_build_water()
-	_build_chest()
+	_build_chests()
 
 
 func _add_platform(rect: Rect2, color: Color) -> void:
@@ -206,38 +211,80 @@ var chest_node: Node2D
 var chest_lid: Polygon2D
 var chest_prompt: Label
 var chest_opened := false
+var chests: Array = []  # {node, lid, prompt, kind, pos, opened}
 
 
-func _build_chest() -> void:
-	chest_node = Node2D.new()
-	chest_node.name = "Chest"
-	chest_node.position = CHEST_POS
-	chest_node.z_index = 1
-	chest_node.add_to_group("chest")
-	chest_node.set_meta("opened", false)
-	add_child(chest_node)
+func _build_chests() -> void:
+	_make_chest("essence", CHEST_POS, Color(0.42, 0.28, 0.16),
+		Color(0.52, 0.35, 0.2), "[E] abrir o baú")
+	_make_chest("pistol", PISTOL_CHEST_POS, Color(0.24, 0.27, 0.3),
+		Color(0.34, 0.38, 0.42), "[E] abrir o baú de arma")
+	for pos in AMMO_CHEST_POS:
+		_make_chest("ammo", pos, Color(0.3, 0.38, 0.2),
+			Color(0.4, 0.49, 0.27), "[E] abrir o baú de munição")
+
+
+func _make_chest(kind: String, pos: Vector2, body_color: Color,
+		lid_color: Color, prompt_text: String) -> void:
+	var node := Node2D.new()
+	node.name = "Chest_" + kind + "_" + str(int(pos.x))
+	node.position = pos
+	node.z_index = 1
+	node.add_to_group("chest")
+	node.set_meta("opened", false)
+	node.set_meta("kind", kind)
+	add_child(node)
 	var body := Polygon2D.new()
 	body.polygon = PackedVector2Array([Vector2(-34, -34), Vector2(34, -34),
 		Vector2(34, 0), Vector2(-34, 0)])
-	body.color = Color(0.42, 0.28, 0.16)
-	chest_node.add_child(body)
-	chest_lid = Polygon2D.new()
-	chest_lid.polygon = PackedVector2Array([Vector2(-37, -50), Vector2(37, -50),
+	body.color = body_color
+	node.add_child(body)
+	var lid := Polygon2D.new()
+	lid.polygon = PackedVector2Array([Vector2(-37, -50), Vector2(37, -50),
 		Vector2(34, -34), Vector2(-34, -34)])
-	chest_lid.color = Color(0.52, 0.35, 0.2)
-	chest_node.add_child(chest_lid)
+	lid.color = lid_color
+	node.add_child(lid)
 	var band := Polygon2D.new()
 	band.polygon = PackedVector2Array([Vector2(-6, -50), Vector2(6, -50),
 		Vector2(6, 0), Vector2(-6, 0)])
-	band.color = Color(0.25, 0.2, 0.18)
-	chest_node.add_child(band)
+	band.color = Color(0.18, 0.16, 0.15)
+	node.add_child(band)
 	var lock := Polygon2D.new()
 	lock.polygon = PackedVector2Array([Vector2(-7, -38), Vector2(7, -38),
 		Vector2(7, -24), Vector2(-7, -24)])
 	lock.color = Color(0.95, 0.78, 0.3)
-	chest_node.add_child(lock)
-	chest_prompt = _sign("[E] abrir o baú", CHEST_POS + Vector2(-52, -86))
-	chest_prompt.visible = false
+	node.add_child(lock)
+	var icon_node: Node2D = null
+	# Ícone distinto flutuando sobre o baú (arma / munição / essência).
+	if kind == "pistol":
+		var icon := Node2D.new()
+		icon.set_script(PistolScript)
+		icon.show_fingers = false
+		icon.position = Vector2(-16, -74)
+		icon.scale = Vector2.ONE * 0.85
+		node.add_child(icon)
+		icon_node = icon
+		_sign("Baú de arma", pos + Vector2(-44, -122))
+	elif kind == "ammo":
+		for i in 3:
+			var bx := -16.0 + float(i) * 16.0
+			var bullet_icon := Polygon2D.new()
+			bullet_icon.polygon = PackedVector2Array([
+				Vector2(bx - 4, -66), Vector2(bx, -80), Vector2(bx + 4, -66),
+				Vector2(bx + 4, -56), Vector2(bx - 4, -56)])
+			bullet_icon.color = Color(0.92, 0.68, 0.27)
+			bullet_icon.z_index = 2
+			node.add_child(bullet_icon)
+		_sign("Munição", pos + Vector2(-34, -122))
+	var prompt := _sign(prompt_text, pos + Vector2(-72, -100))
+	prompt.visible = false
+	chests.append({"node": node, "lid": lid, "prompt": prompt,
+		"kind": kind, "pos": pos, "opened": false, "lid_color": lid_color,
+		"icon": icon_node})
+	if kind == "essence":
+		chest_node = node
+		chest_lid = lid
+		chest_prompt = prompt
 
 
 # ---------- zumbis, HUD, morte/respawn, vitória ----------
@@ -247,8 +294,12 @@ const SPAWN_POINT := Vector2(180, 620)
 
 var player: Node2D = null
 var health_bar: ColorRect
-var mana_bar: ColorRect
 var essence_label: Label
+var weapon_label: Label
+var weapon_hint: Label
+var weapon_icon: Node2D
+var toast_label: Label
+var _toast_timer := 0.0
 var death_label: Label
 var victory_label: Label
 var zombies_remaining := 0
@@ -266,6 +317,7 @@ func _ready_etapa2() -> void:
 	_build_hud()
 	player.died.connect(_on_player_died)
 	player.interacted.connect(_on_player_interacted)
+	player.notify.connect(show_toast)
 	player.victory_started.connect(_on_victory_started)
 
 
@@ -282,7 +334,6 @@ func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
 	health_bar = _make_bar(hud, Vector2(24, 16), Color(0.85, 0.25, 0.3))
-	mana_bar = _make_bar(hud, Vector2(24, 38), Color(0.25, 0.75, 0.95))
 	essence_label = Label.new()
 	essence_label.position = Vector2(300, 14)
 	essence_label.add_theme_font_size_override("font_size", 22)
@@ -290,6 +341,41 @@ func _build_hud() -> void:
 	essence_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	essence_label.text = "Essência: 0"
 	hud.add_child(essence_label)
+	# Painel da arma (canto inferior direito): ícone + pente/reserva.
+	var panel := ColorRect.new()
+	panel.color = Color(0, 0, 0, 0.5)
+	panel.position = Vector2(948, 624)
+	panel.size = Vector2(308, 80)
+	hud.add_child(panel)
+	weapon_icon = Node2D.new()
+	weapon_icon.set_script(PistolScript)
+	weapon_icon.show_fingers = false
+	weapon_icon.position = Vector2(978, 662)
+	weapon_icon.scale = Vector2.ONE * 0.9
+	hud.add_child(weapon_icon)
+	weapon_label = Label.new()
+	weapon_label.position = Vector2(1040, 632)
+	weapon_label.add_theme_font_size_override("font_size", 30)
+	weapon_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
+	weapon_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	weapon_label.text = "Desarmada"
+	hud.add_child(weapon_label)
+	weapon_hint = Label.new()
+	weapon_hint.position = Vector2(1040, 670)
+	weapon_hint.add_theme_font_size_override("font_size", 15)
+	weapon_hint.add_theme_color_override("font_color", Color(1, 0.88, 0.5))
+	weapon_hint.text = "clique: soco/soco/chute"
+	hud.add_child(weapon_hint)
+	# Mensagem temporária (desbloqueio, munição, avisos).
+	toast_label = Label.new()
+	toast_label.position = Vector2(240, 150)
+	toast_label.size = Vector2(800, 48)
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.add_theme_font_size_override("font_size", 34)
+	toast_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+	toast_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	toast_label.visible = false
+	hud.add_child(toast_label)
 	death_label = Label.new()
 	death_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -326,14 +412,48 @@ func _make_bar(hud: CanvasLayer, pos: Vector2, color: Color) -> ColorRect:
 	return bar
 
 
-func _process(_delta: float) -> void:
+func show_toast(text: String) -> void:
+	if toast_label == null:
+		return
+	toast_label.text = text
+	toast_label.visible = true
+	toast_label.modulate.a = 1.0
+	_toast_timer = 2.4
+
+
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if toast_label:
+			toast_label.modulate.a = clampf(_toast_timer / 0.6, 0.0, 1.0)
+			toast_label.visible = _toast_timer > 0.0
 	if is_instance_valid(player) and health_bar:
 		health_bar.size.x = BAR_WIDTH * clampf(float(player.health) / float(player.MAX_HEALTH), 0.0, 1.0)
-		mana_bar.size.x = BAR_WIDTH * clampf(player.mana / player.MAX_MANA, 0.0, 1.0)
 		essence_label.text = "Essência: %d" % player.essence
-	if is_instance_valid(player) and chest_prompt:
-		chest_prompt.visible = not chest_opened \
-			and player.global_position.distance_to(CHEST_POS) < 95.0
+		if player.current_weapon == 1:
+			weapon_icon.visible = true
+			weapon_label.text = "Pistola  %d / %d" % [player.ammo_mag, player.ammo_reserve]
+			if player.reload_timer > 0.0:
+				weapon_hint.text = "recarregando..."
+			elif player.ammo_mag <= 0:
+				weapon_hint.text = "[R] recarregar" if player.ammo_reserve > 0 else "sem munição!"
+			else:
+				weapon_hint.text = "clique atira • F soco • R recarrega • 1 guarda"
+		elif player.has_pistol:
+			weapon_icon.visible = true
+			weapon_icon.modulate.a = 0.35
+			weapon_label.text = "Desarmada"
+			weapon_hint.text = "[2] pistola (%d / %d)" % [player.ammo_mag, player.ammo_reserve]
+		else:
+			weapon_icon.visible = false
+			weapon_label.text = "Desarmada"
+			weapon_hint.text = "clique: soco/soco/chute"
+		if player.current_weapon == 1:
+			weapon_icon.modulate.a = 1.0
+	if is_instance_valid(player):
+		for chest in chests:
+			chest.prompt.visible = not chest.opened \
+				and player.global_position.distance_to(chest.pos) < 95.0
 
 
 func _on_player_died() -> void:
@@ -346,13 +466,18 @@ func _on_player_died() -> void:
 	death_label.visible = false
 
 
-func _on_player_interacted(_node: Node) -> void:
-	chest_opened = true
-	if chest_lid:
-		chest_lid.color = Color(0.3, 0.85, 0.55)
-		chest_lid.position.y = -14.0
-	if chest_prompt:
-		chest_prompt.visible = false
+func _on_player_interacted(node: Node) -> void:
+	for chest in chests:
+		if chest.node == node:
+			chest.opened = true
+			chest.lid.color = chest.lid_color.darkened(0.35)
+			chest.lid.position = Vector2(-16, -10)
+			chest.lid.rotation = -0.55
+			chest.prompt.visible = false
+			if chest.icon:
+				chest.icon.visible = false
+			if chest.kind == "essence":
+				chest_opened = true
 
 
 func _on_zombie_died() -> void:

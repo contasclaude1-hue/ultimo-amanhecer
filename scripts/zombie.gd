@@ -2,7 +2,9 @@ extends CharacterBody2D
 ## Zumbi comum — patrulha, percebe a Luna (pausa de alerta), persegue com
 ## os braços estendidos e ataca com as garras. Reage ao dano com flash,
 ## recuo e breve pausa. Hurtbox cobre o corpo inteiro desenhado,
-## incluindo a cabeça, para a magia acertar onde o jogador mira.
+## incluindo a cabeça, para a bala acertar onde o jogador mira.
+## Ao morrer solta essência e, se a pistola já foi desbloqueada,
+## 60% de chance de caixa de munição (+12).
 
 const SPEED_PATROL := 45.0
 const SPEED_CHASE := 105.0
@@ -37,6 +39,10 @@ var hurtbox: Area2D
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 const EssenceScript := preload("res://scripts/essence.gd")
+const AmmoDropScript := preload("res://scripts/ammo_drop.gd")
+const AMMO_DROP_CHANCE := 0.6
+const AMMO_DROP_AMOUNT := 12
+var drop_roll_override := -1.0  # testes: >=0 força o sorteio do drop
 
 
 func _ready() -> void:
@@ -248,6 +254,15 @@ func _die() -> void:
 	essence.set_script(EssenceScript)
 	essence.global_position = global_position + Vector2(0, -60)
 	get_parent().add_child(essence)
+	# Munição só dropa depois que a pistola foi desbloqueada.
+	if is_instance_valid(player) and player.get("has_pistol"):
+		var roll := drop_roll_override if drop_roll_override >= 0.0 else randf()
+		if roll < AMMO_DROP_CHANCE:
+			var drop := Node2D.new()
+			drop.set_script(AmmoDropScript)
+			drop.amount = AMMO_DROP_AMOUNT
+			drop.global_position = global_position + Vector2(26, -34)
+			get_parent().add_child(drop)
 	var tween := create_tween()
 	tween.tween_property(sprite, "rotation", -PI / 2.0 * (1.0 if sprite.flip_h else -1.0), 0.45)
 	tween.parallel().tween_property(sprite, "modulate:a", 0.0, 0.7)

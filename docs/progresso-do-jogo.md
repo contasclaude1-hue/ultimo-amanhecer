@@ -203,3 +203,63 @@
 - Limitações honestas: poses-chave poucas por animação (4 na maioria; idle 6, walk/run 8, punch/kick 6), então o movimento é mais "pose a pose" que fluido contínuo; algumas animações começam em pose neutra de perfil (cast/reload/block/hurt/victory) em vez da guarda, gerando pequeno salto na entrada; escalada com alternância fraca (o próprio ChatGPT admite); arte só voltada à direita (esquerda é espelho, lateralidade das veias inverte).
 - Testes: importação OK; cena principal 300 frames sem erros; `test_rework` ALL PASS (25 animações contagens/loop/avanço + todas as mecânicas + combo + tiro na cabeça); `test_combo` ALL PASS. Vídeo de prova 60fps: goal files/prova-pacote-chatgpt.mp4 (604 quadros, idle/walk/run/combo/magia).
 - Build somente Windows: `ultimo-amanhecer-luna-chatgpt-windows.zip` (exe PE32+ x86-64 com PCK embutido; não executável neste ambiente Linux).
+
+## 15/12/2026 — Sistema de armas: pistola de baú, sem magia
+
+- Decisão do Maycon: remover magias (bola de fogo, cast/charge/mana fora
+  do gameplay e do HUD; `scripts/projectile.gd` apagado; animações
+  cast/charge do pacote ficam só como sprites, sem uso). Começa só com
+  soco/chute; armas são drops em baús (abrir desbloqueia); munições
+  dropam em baús e de zumbis mortos; primeira arma: pistola.
+- Controles: clique esquerdo desarmada = combo soco/soco/chute; tecla 1
+  desarmada, 2 pistola; com pistola, clique atira mirando no mouse;
+  F = soco/chute mesmo armada; R recarrega; E abre baú. Inputs novos
+  `weapon_1`/`weapon_2`/`melee_f` no project.godot (ação `shoot`/F de
+  magia removida).
+- Baús (prompt [E], ícone distinto, abre uma vez, mensagem na tela):
+  essência x=360 (+5, como antes), pistola x=820 (após escada/primeiro
+  trecho, antes do 1º zumbi em 950; "Pistola desbloqueada!", pente 12
+  cheio + 24 de reserva, já equipa), munição x=1700 e x=2700 (+24,
+  "+24 munição").
+- Tiro: bala de verdade a 1600px/s com varredura raycast anti-túnel
+  (acerto cabeça/corpo na hurtbox do zumbi), dano 15 (zumbi 30 HP =
+  2 tiros), semiautomático com cooldown 0,25s (segurar não metralha),
+  tracer luminoso, muzzle flash, fumaça leve, cápsula ejetada com
+  gravidade/quique no chão, recuo visual+corpo, impacto faísca/poeira
+  em parede/chão, flash/recuo no zumbi e essência ao morrer. Gesto de
+  tiro usa a animação `shoot` do pacote; Luna vira para a mira ao
+  equipar/atirar e parada armada.
+- Munição/recarga: pente 12 + reserva, HUD "Pistola 12 / 36" com ícone
+  (inferior direito; desarmada mostra "Desarmada"); R recarrega em 1,2s
+  com animação `reload` esticada, anda devagar, cancela com dano/dash;
+  pente vazio = clique seco + prompt "[R] recarregar"; sem reserva =
+  mensagem. Drops: baú de munição +24; zumbi morto mantém essência e,
+  só com a pistola desbloqueada, 60% de chance de caixa de munição +12
+  flutuante/brilhante, coletável ao passar, some em ~20s.
+- Visual: pistola desenhada por código com polígonos
+  (`scripts/pistol.gd`: ferrolho, serrilhado, janela de ejeção, miras
+  com ponto ciano, empunhadura de madeira, dedos da Luna sobre o punho
+  — sem terceira mão), overlay ancorado na mão e rotacionado para o
+  mouse (espelha ao mirar p/ esquerda), abaixada na recarga, oculta no
+  soco/defesa/escada/água. Mesmo desenho vira ícone do HUD e do baú.
+- Testes headless: novo `tests/test_armas.tscn` (início desarmada sem
+  mana/HUD, baú desbloqueia 12/24, teclas 1/2, tiro gasta munição e
+  acerta corpo/cabeça 15+15, cápsula, semiautomático, R repõe pente,
+  dano cancela recarga, clique seco, baú +24, drop +12 coletável,
+  F soca armada, combo regressão) ALL PASS; `test_rework` e
+  `test_combo` ajustados (sem magia) ALL PASS; `test_melhorias` ALL
+  PASS; cena principal 300 frames sem erros. `test_idle_cano` mantém
+  3 falhas pré-existentes do idle antigo (12 quadros) sem relação com
+  armas — a parte de controles dele passa.
+- Vídeo de prova 60fps real do jogo (1093 quadros, 18,2s: combo
+  desarmada, correr e abrir baú da pistola, atirar 2x e matar zumbi,
+  coletar drop +12, tiros no chão, recarregar, abrir baú de munição
+  +24, guardar/equipar 1/2 e tiro final) em
+  goal files/prova-armas.mp4; quadros inspecionados (arma na mão,
+  HUD de munição, baús, cápsula no chão, zumbi em flash de dano).
+- Build somente Windows: `ultimo-amanhecer-armas-windows.zip` (exe
+  PE32+ x86-64 com PCK embutido + LEIA-ME com comandos completos).
+- Limitações honestas: pistola é desenho por código (não sprite do
+  ChatGPT) e a mão da guarda nem sempre encosta perfeito no punho em
+  ângulos extremos de mira; sem som (clique seco é visual/mensagem);
+  uma única arma por enquanto; cenário continua de formas simples.

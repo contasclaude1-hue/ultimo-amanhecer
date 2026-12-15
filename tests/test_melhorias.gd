@@ -43,20 +43,23 @@ func _ready() -> void:
 		var before: int = zombie.health
 		_fire(Vector2(650, 640 + heights[part]))
 		await _wait(0.6)
-		check(zombie.health == before - 10,
-			"tiro na %s acerta (vida %d -> %d)" % [part, before, zombie.health])
+		check(zombie.health == before - 15,
+			"bala na %s acerta dano 15 (vida %d -> %d)" % [part, before, zombie.health])
 
-	# Tiro da Luna gasta mana e cria projetil.
-	player.mana = 100.0
-	player.shoot_timer = 0.0
-	Input.action_press("shoot")
+	# Pistola desbloqueada: clique atira e gasta municao do pente.
+	player.unlock_pistol()
+	player.fire_timer = 0.0
+	player.aim_override = Vector2.RIGHT
+	Input.action_press("attack")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	Input.action_release("shoot")
-	check(player.mana <= 90.5, "tiro gastou mana (%.1f)" % player.mana)
+	Input.action_release("attack")
+	check(player.ammo_mag == 11, "tiro gastou municao (pente %d)" % player.ammo_mag)
+	player.equip_weapon(0)
+	player.aim_override = Vector2.ZERO
 
 	# Morte do zumbi solta essencia coletavel.
-	zombie.health = 10
+	zombie.health = 15
 	zombie.stagger_timer = 0.0
 	var essence_before: int = player.essence
 	_fire(Vector2(650, 640 - 95))
@@ -85,11 +88,11 @@ func _ready() -> void:
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 func _fire(from: Vector2) -> void:
-	var projectile := Area2D.new()
-	projectile.set_script(load("res://scripts/projectile.gd"))
-	projectile.global_position = from
-	add_child(projectile)
-	projectile.launch(Vector2.RIGHT, 920.0)
+	var bullet := Node2D.new()
+	bullet.set_script(load("res://scripts/bullet.gd"))
+	bullet.global_position = from
+	add_child(bullet)
+	bullet.launch(Vector2.RIGHT, 15)
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout

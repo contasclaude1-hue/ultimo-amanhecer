@@ -1,8 +1,9 @@
 extends Node
-## Pacote da Luna do ChatGPT (15/12/2026): 25 animações + todas as mecânicas
-## (walk, jump/fall/land, dash, crouch, climb, swim, cast/shoot/charge,
-## reload, block/parry, hurt, stun, death/revive, interact, victory)
-## e regressões (combo sem mana, tiro na cabeça).
+## Pacote da Luna do ChatGPT (15/12/2026): 25 animações + mecânicas
+## (walk, jump/fall/land, dash, crouch, climb, swim, block/parry, hurt,
+## stun, death/revive, interact, victory) e regressões do sistema de
+## armas (combo desarmada, F = soco, bala na cabeça). Magia removida;
+## cast/charge seguem só como animações do pacote, sem gameplay.
 
 var failures: Array[String] = []
 var player: Node2D
@@ -66,8 +67,8 @@ func _ready() -> void:
 	await _test_crouch()
 	await _test_climb()
 	await _test_swim()
-	await _test_cast_shoot_charge()
-	await _test_reload()
+	await _test_sem_magia()
+	await _test_reload_pistola()
 	await _test_block_parry(zombies[0])
 	await _test_hurt_stun()
 	await _test_interact()
@@ -241,55 +242,36 @@ func _test_swim() -> void:
 		"Espaco sai da agua pulando (y=%.0f)" % player.global_position.y)
 
 
-func _test_cast_shoot_charge() -> void:
+func _test_sem_magia() -> void:
 	await settle(Vector2(500, 640))
-	player.mana = 100.0
-	player.shoot_timer = 0.0
-	var seen := {}
-	Input.action_press("shoot")
+	check(player.get("mana") == null, "sem mana (magia removida)")
+	check(not player.has_pistol and player.current_weapon == 0,
+		"comeca desarmada")
+	# F = soco, nao conjura nada.
+	Input.action_press("melee_f")
 	await frames(2)
-	Input.action_release("shoot")
-	check(player.mana <= 90.5, "F rapido gasta mana no cast (%.1f)" % player.mana)
-	var saw_projectile := false
-	for i in 35:
-		await get_tree().physics_frame
-		seen[sprite.animation] = true
-		if get_tree().get_nodes_in_group("projectile").size() > 0:
-			saw_projectile = true
-	check(seen.has("cast") or seen.has("shoot"),
-		"cast/shoot tocaram (%s)" % str(seen.keys()))
-	check(saw_projectile,
-		"projetil saiu apos cast+shoot")
-	check(player.last_shot_damage == 10 and player.last_shot_scale == 1.0,
-		"tiro rapido dano 10 escala 1")
-	# Segurar F carrega: bola maior e mais forte.
-	await frames(30)
-	player.mana = 100.0
-	player.shoot_timer = 0.0
-	Input.action_press("shoot")
-	await frames(55)  # cast 0,2s + ~0,7s de charge
-	check(player.charging and sprite.animation == "charge",
-		"segurar F entra em charge (%s)" % sprite.animation)
-	Input.action_release("shoot")
-	await frames(6)
-	check(player.last_shot_damage > 15 and player.last_shot_scale > 1.3,
-		"charge solta bola maior/forte (dano %d, escala %.2f)"
-		% [player.last_shot_damage, player.last_shot_scale])
-	check(player.mana < 85.0, "charge gastou mana extra (%.1f)" % player.mana)
+	Input.action_release("melee_f")
+	check(sprite.animation == "punch", "F usa punch (%s)" % sprite.animation)
+	await frames(35)
+	check(get_tree().get_nodes_in_group("bullet").is_empty(),
+		"F nao criou projetil")
 
 
-func _test_reload() -> void:
+func _test_reload_pistola() -> void:
 	await settle(Vector2(500, 640))
 	await frames(25)
-	player.mana = 10.0
-	player.reload_cooldown_timer = 0.0
+	player.unlock_pistol()
+	player.ammo_mag = 5
+	player.ammo_reserve = 24
 	player.velocity = Vector2.ZERO
 	await tap("reload")
 	await frames(10)
 	check(sprite.animation == "reload", "R usa anim reload (%s)" % sprite.animation)
-	await frames(35)
-	check(player.mana > 50.0, "reload restaurou mana (%.1f)" % player.mana)
-	check(player.reload_cooldown_timer > 0.0, "reload entrou em cooldown")
+	await frames(80)
+	check(player.ammo_mag == 12 and player.ammo_reserve == 17,
+		"recarga repoe pente 5->12, reserva 24->17 (%d/%d)"
+		% [player.ammo_mag, player.ammo_reserve])
+	player.equip_weapon(0)
 
 
 func _test_block_parry(zombie: Node2D) -> void:
@@ -367,7 +349,7 @@ func _test_victory_debug() -> void:
 
 
 func _test_combo_headshot(zombie: Node2D) -> void:
-	# Regressão: combo sem mana + tiro na cabeça acerta.
+	# Regressão: combo desarmada + bala na cabeça acerta.
 	await settle(Vector2(500, 640))
 	player.facing = 1
 	sprite.flip_h = false
@@ -375,7 +357,6 @@ func _test_combo_headshot(zombie: Node2D) -> void:
 	zombie.health = 500
 	zombie.dead = false
 	zombie.stagger_timer = 0.0
-	player.mana = 100.0
 	var hp0: int = zombie.health
 	for golpe in 3:
 		await tap("attack")
@@ -383,19 +364,19 @@ func _test_combo_headshot(zombie: Node2D) -> void:
 		zombie.global_position = player.global_position + Vector2(75, 0)
 		zombie.stagger_timer = 0.0
 	await frames(20)
-	check(player.mana > 99.0, "combo nao gastou mana (%.1f)" % player.mana)
+	check(player.get("mana") == null, "combo sem mana")
 	check(zombie.health <= hp0 - 30,
 		"combo soco/soco/chute causou 30 (%d -> %d)" % [hp0, zombie.health])
 	zombie.health = 30
 	zombie.global_position = Vector2(950, 640)
-	var proj := Area2D.new()
-	proj.set_script(load("res://scripts/projectile.gd"))
-	proj.global_position = Vector2(800, 640 - 158)  # altura da cabeça
-	add_child(proj)
-	proj.launch(Vector2.RIGHT, 920.0)
+	var bullet := Node2D.new()
+	bullet.set_script(load("res://scripts/bullet.gd"))
+	bullet.global_position = Vector2(800, 640 - 158)  # altura da cabeça
+	add_child(bullet)
+	bullet.launch(Vector2.RIGHT, 15)
 	await frames(40)
-	check(zombie.health == 20,
-		"tiro na cabeca acerta (30 -> %d)" % zombie.health)
+	check(zombie.health == 15,
+		"bala na cabeca acerta dano 15 (30 -> %d)" % zombie.health)
 
 
 func _test_death_revive() -> void:

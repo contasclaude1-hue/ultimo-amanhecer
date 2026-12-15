@@ -21,7 +21,7 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 30
-text = "O Último Amanhecer — Rework de animações"
+text = "O Último Amanhecer — Sistema de armas"
 
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 24.0
@@ -33,4 +33,4 @@ theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 15
-text = "A/D correr  •  Ctrl+A/D andar  •  Espaço pular  •  Shift dash  •  S agachar (A/D agachada anda)  •  W/S escada e água  •  Clique esquerdo combo soco/soco/chute\nF magia (segurar carrega)  •  R recanalizar mana  •  Botão direito defender (apertar na hora do golpe = parry)  •  E interagir  •  V vitória (debug)  •  Mouse mirar"
+text = "A/D correr  •  Ctrl+A/D andar  •  Espaço pular  •  Shift dash  •  S agachar  •  W/S escada e água  •  E abrir baú  •  Botão direito defender/parry  •  V vitória (debug)\nDesarmada: clique = soco/soco/chute  •  1 desarmada / 2 pistola  •  Com pistola: clique atira no mouse, F soco/chute, R recarrega  •  Baús: essência x360, pistola x820, munição x1700/x2700"

@@ -1,14 +1,16 @@
 extends CharacterBody2D
-## Luna — movimentação precisa estilo Celeste + rework total de animações.
+## Luna — movimentação precisa estilo Celeste + sistema de armas.
 ## 25 animações carregadas por tabela (contagem/FPS/loop), mecânicas:
 ## andar (Ctrl), correr, pular/cair/pousar, dash com rastro, agachar,
-## escalar escada, nadar, combo soco/soco/chute, cast+shoot+charge de
-## magia, recanalizar mana (R), defender/parry (botão direito), hurt,
-## stun, death/revive, interagir (E) e vitória.
+## escalar escada, nadar, combo soco/soco/chute (clique desarmada ou
+## F armada), pistola de baú (teclas 1/2, clique atira no mouse,
+## R recarrega), defender/parry (botão direito), hurt, stun,
+## death/revive, interagir (E) e vitória. Sem magia/mana (15/12/2026).
 
 signal died
 signal victory_started
 signal interacted(node)
+signal notify(text)
 
 const SPEED := 340.0
 const WALK_SPEED := 140.0
@@ -31,18 +33,15 @@ const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.45
 
 const MAX_HEALTH := 100
-const MAX_MANA := 100.0
-const MANA_COST := 10.0
-const MANA_REGEN := 14.0
-const SHOOT_COOLDOWN := 0.40  # ciclo cast+shoot de um toque de F
-const CAST_TIME := 0.20  # cast curto (anim acelerada), depois shoot
-const CHARGE_MAX_TIME := 1.0
-const CHARGE_MANA_PER_SECOND := 10.0  # extra além dos 10 base (máx. +10)
-const PROJECTILE_SPEED := 920.0
+# Pistola (primeira arma; drops em baús, decisão do Maycon 15/12/2026).
+const PISTOL_DAMAGE := 15  # zumbi de 30 HP = 2 tiros
+const MAG_SIZE := 12
+const UNLOCK_RESERVE := 24  # reserva ao desbloquear no baú
+const AMMO_CHEST_AMOUNT := 24
+const FIRE_COOLDOWN := 0.25  # semiautomático: segurar não metralha
+const BULLET_SPEED := 1600.0
 const INVINCIBLE_TIME := 0.8
-const RELOAD_TIME := 0.50
-const RELOAD_MANA := 50.0
-const RELOAD_COOLDOWN := 4.0
+const RELOAD_TIME := 1.2  # recarga da pistola (cancela com dano/dash)
 const PARRY_WINDOW := 0.18
 const BLOCK_DAMAGE_FACTOR := 0.30  # defender reduz 70% do dano
 const STUN_TIME := 1.2
@@ -64,7 +63,7 @@ const MELEE_HEIGHT := 118.0
 
 # Tabela de animações do pacote da Luna feito pelo ChatGPT (15/12/2026):
 # nome -> [quadros, loop, duração de cada pose em quadros de render a 60fps].
-# charge/block/crouch são one-shot e o código repete o trecho de
+# block/crouch são one-shot e o código repete o trecho de
 # sustentação (poses 2-3) enquanto a tecla estiver segurada.
 const ANIMATIONS := {
 	"idle": [6, true, [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]],
@@ -94,11 +93,18 @@ const ANIMATIONS := {
 	"victory": [4, false, [15.0, 25.0, 50.0, 30.0]],
 }
 
-const ProjectileScript := preload("res://scripts/projectile.gd")
+const BulletScript := preload("res://scripts/bullet.gd")
+const PistolScript := preload("res://scripts/pistol.gd")
+const CasingScript := preload("res://scripts/casing.gd")
 
 var health := MAX_HEALTH
-var mana := MAX_MANA
 var essence := 0
+# Armas: começa desarmada; pistola desbloqueia no baú.
+var has_pistol := false
+var current_weapon := 0  # 0 = desarmada, 1 = pistola
+var ammo_mag := 0
+var ammo_reserve := 0
+var aim_override := Vector2.ZERO  # testes/vídeo: direção fixa de mira
 var facing := 1
 var dead := false
 
@@ -112,23 +118,20 @@ var climbing := false
 var in_water := false
 var submerged := false
 var blocking := false
-var casting := false
-var charging := false
-var charge_time := 0.0
 var parry_window_timer := 0.0
 var stun_timer := 0.0
 var revive_timer := 0.0
 var hurt_timer := 0.0
 var land_timer := 0.0
 var reload_timer := 0.0
-var reload_cooldown_timer := 0.0
 var interact_timer := 0.0
 var victory_timer := 0.0
-var last_projectile: Node2D = null
+var last_bullet: Node2D = null
 var last_shot_damage := 0
-var last_shot_scale := 1.0
+var shots_fired := 0
+var dry_fires := 0
 
-var shoot_timer := 0.0
+var fire_timer := 0.0
 var attack_timer := 0.0
 var attack_elapsed := 0.0
 var combo_index := 0
@@ -144,11 +147,10 @@ var dash_cooldown_timer := 0.0
 var _was_on_floor := false
 var _squash := 0.0
 var _air_peak_y := 0.0
-var _cast_timer := 0.0
-var _pending_shoot := false
 var _shoot_anim_timer := 0.0
 var _parry_timer := 0.0
 var _reload_pending := false
+var _dry_msg_timer := 0.0
 var _interact_pending := false
 var _pending_chest: Node = null
 var _ghost_timer := 0.0
@@ -161,7 +163,7 @@ var _can_cut_jump := false
 
 var _capsule: CapsuleShape2D
 var _stars: CPUParticles2D
-var _charge_particles: CPUParticles2D
+var pistol: Node2D  # overlay da pistola ancorado na mão
 
 
 func _ready() -> void:
@@ -173,6 +175,7 @@ func _ready() -> void:
 	collision_shape.shape = _capsule
 	_build_sprite_frames()
 	_build_particles()
+	_build_pistol()
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.play("idle")
 	_air_peak_y = global_position.y
@@ -211,32 +214,21 @@ func _build_particles() -> void:
 	_stars.color = Color(1.0, 0.9, 0.35)
 	_stars.emitting = false
 	add_child(_stars)
-	_charge_particles = CPUParticles2D.new()
-	_charge_particles.name = "ChargeParticles"
-	_charge_particles.position = Vector2(34, -72)
-	_charge_particles.z_index = 6
-	_charge_particles.amount = 36
-	_charge_particles.lifetime = 0.4
-	_charge_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
-	_charge_particles.emission_sphere_radius = 26.0
-	_charge_particles.direction = Vector2(0, -1)
-	_charge_particles.spread = 70.0
-	_charge_particles.initial_velocity_min = 30.0
-	_charge_particles.initial_velocity_max = 110.0
-	_charge_particles.gravity = Vector2(0, -160)
-	_charge_particles.scale_amount_min = 2.0
-	_charge_particles.scale_amount_max = 5.0
-	_charge_particles.color = Color(0.45, 0.8, 1.0, 0.9)
-	_charge_particles.emitting = false
-	add_child(_charge_particles)
+
+
+
+func _build_pistol() -> void:
+	pistol = Node2D.new()
+	pistol.name = "Pistol"
+	pistol.set_script(PistolScript)
+	pistol.z_index = 5
+	pistol.visible = false
+	add_child(pistol)
 
 
 func _on_animation_finished() -> void:
 	# Sustentação: repete só o trecho final enquanto segura a tecla.
-	if sprite.animation == "charge" and charging:
-		sprite.play("charge")
-		sprite.frame = 2
-	elif sprite.animation == "block" and blocking:
+	if sprite.animation == "block" and blocking:
 		sprite.play("block")
 		sprite.frame = 2
 	elif sprite.animation == "crouch" and crouching:
@@ -246,7 +238,7 @@ func _on_animation_finished() -> void:
 
 func _control_locked() -> bool:
 	return dead or revive_timer > 0.0 or stun_timer > 0.0 \
-		or victory_timer > 0.0 or interact_timer > 0.0 or reload_timer > 0.0
+		or victory_timer > 0.0 or interact_timer > 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -260,9 +252,11 @@ func _physics_process(delta: float) -> void:
 	if direction != 0.0 and not blocking:
 		facing = 1 if direction > 0.0 else -1
 		sprite.flip_h = facing < 0
-	if casting or charging:
-		var aim_x := get_global_mouse_position().x - global_position.x
-		if absf(aim_x) > 12.0:
+	if current_weapon == 1 and direction == 0.0 and not blocking \
+			and dash_timer <= 0.0 and not climbing and not in_water:
+		# Armada e parada: vira para a direção da mira.
+		var aim_x := _aim_direction().x
+		if absf(aim_x) > 0.2:
 			facing = 1 if aim_x > 0.0 else -1
 			sprite.flip_h = facing < 0
 
@@ -297,8 +291,7 @@ func _physics_process(delta: float) -> void:
 	_update_sprite_motion(delta)
 	_update_modulate()
 	_stars.emitting = stun_timer > 0.0
-	_charge_particles.emitting = casting or charging
-	_charge_particles.position.x = float(facing) * 34.0
+	_update_pistol_visual()
 
 
 # ---------------- ambiente: escada e água ----------------
@@ -320,7 +313,6 @@ func _update_environment(delta: float) -> void:
 			in_water = true
 			velocity.y *= 0.35
 			_cancel_attack()
-			_cancel_cast()
 			_cancel_reload()
 			_spawn_splash()
 	elif in_water:
@@ -340,7 +332,6 @@ func _set_climbing(value: bool) -> void:
 	if value:
 		velocity = Vector2.ZERO
 		_cancel_attack()
-		_cancel_cast()
 		_cancel_reload()
 
 
@@ -382,8 +373,8 @@ func _normal_move(delta: float, direction: float, locked: bool) -> void:
 		speed_cap = CROUCH_SPEED
 	elif blocking:
 		speed_cap = BLOCK_SPEED
-	elif casting or charging:
-		speed_cap = 60.0
+	elif reload_timer > 0.0:
+		speed_cap = 170.0  # recarregando anda devagar
 	elif Input.is_action_pressed("walk"):
 		speed_cap = WALK_SPEED
 	elif land_timer > 0.0:
@@ -475,7 +466,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 	# Dash (Shift) com animação e rastro.
 	if not locked and Input.is_action_just_pressed("dash") \
 			and dash_cooldown_timer <= 0.0 and not climbing and not in_water \
-			and not blocking and not casting and not charging:
+			and not blocking:
 		_cancel_attack()
 		_cancel_reload()
 		if direction != 0.0:
@@ -487,36 +478,35 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 		_squash = -0.22
 		sprite.play("dash")
 
-	# Combo corpo a corpo.
+	# Trocar de arma: 1 = desarmada, 2 = pistola (se desbloqueada).
+	if not locked and Input.is_action_just_pressed("weapon_1"):
+		equip_weapon(0)
+	if not locked and Input.is_action_just_pressed("weapon_2"):
+		if has_pistol:
+			equip_weapon(1)
+		else:
+			notify.emit("Sem arma ainda — procure um baú de arma")
+	# Clique esquerdo: desarmada = combo; com pistola = atirar no mouse.
 	if not locked and Input.is_action_just_pressed("attack") \
-			and not blocking and not casting and not charging \
-			and not climbing and not in_water:
+			and not blocking and not climbing and not in_water:
+		if current_weapon == 1:
+			try_fire()
+		elif attack_timer > 0.0:
+			attack_buffered = true
+		else:
+			_start_attack()
+	# F = soco/chute mesmo armada (magia removida).
+	if not locked and Input.is_action_just_pressed("melee_f") \
+			and not blocking and not climbing and not in_water \
+			and reload_timer <= 0.0:
 		if attack_timer > 0.0:
 			attack_buffered = true
 		else:
 			_start_attack()
-
-	# Magia: toque de F = cast curto + shoot; segurar = charge.
-	if not locked and Input.is_action_just_pressed("shoot") \
-			and not blocking and not climbing and not in_water \
-			and shoot_timer <= 0.0 and mana >= MANA_COST:
-		_start_cast()
-	if Input.is_action_just_released("shoot"):
-		if casting:
-			_pending_shoot = true
-		elif charging:
-			_fire_charged()
-
-	# Recanalizar mana (R): parada no chão, sem atacar/defender.
+	# Recarregar a pistola (R).
 	if not locked and Input.is_action_just_pressed("reload") \
-			and is_on_floor() and not climbing and not in_water \
-			and not blocking and not casting and not charging \
-			and attack_timer <= 0.0 and reload_cooldown_timer <= 0.0 \
-			and absf(velocity.x) < 60.0 and mana < MAX_MANA:
-		reload_timer = RELOAD_TIME
-		_reload_pending = true
-		sprite.play("reload")
-
+			and not climbing and not in_water and not blocking:
+		start_reload()
 	# Interagir (E) com baú próximo.
 	if not locked and Input.is_action_just_pressed("interact") \
 			and is_on_floor() and not climbing and not in_water:
@@ -537,7 +527,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 func _update_blocking(locked: bool) -> void:
 	blocking = not locked and Input.is_action_pressed("block") \
 		and is_on_floor() and not climbing and not in_water \
-		and not casting and not charging
+		and reload_timer <= 0.0
 	if blocking and not _was_blocking:
 		# Janela de parry começa ao apertar o botão direito.
 		parry_window_timer = PARRY_WINDOW
@@ -547,7 +537,7 @@ func _update_blocking(locked: bool) -> void:
 
 func _update_crouch(locked: bool) -> void:
 	crouching = not locked and is_on_floor() and not climbing and not in_water \
-		and not blocking and not casting and not charging and attack_timer <= 0.0 \
+		and not blocking and attack_timer <= 0.0 \
 		and Input.is_action_pressed("crouch")
 	# Hitbox/colisão menor agachada.
 	var target_height := 48.0 if crouching else 84.0
@@ -573,8 +563,8 @@ func _nearest_chest() -> Node:
 
 func _update_timers(delta: float) -> void:
 	dash_cooldown_timer -= delta
-	shoot_timer -= delta
-	reload_cooldown_timer -= delta
+	fire_timer -= delta
+	_dry_msg_timer -= delta
 	parry_window_timer -= delta
 	hurt_timer -= delta
 	stun_timer -= delta
@@ -585,10 +575,6 @@ func _update_timers(delta: float) -> void:
 	_shoot_anim_timer -= delta
 	if invincible_timer > 0.0:
 		invincible_timer -= delta
-	# Mana regenera (pausa enquanto canaliza/carrega/recanaliza).
-	if not casting and not charging and reload_timer <= 0.0:
-		mana = minf(mana + MANA_REGEN * delta, MAX_MANA)
-
 	combo_window_timer -= delta
 	if combo_window_timer <= 0.0 and attack_timer <= 0.0:
 		combo_index = 0
@@ -602,90 +588,212 @@ func _update_timers(delta: float) -> void:
 			attack_buffered = false
 			_start_attack()
 
-	if casting:
-		_cast_timer -= delta
-		if _cast_timer <= 0.0:
-			if _pending_shoot or not Input.is_action_pressed("shoot"):
-				_fire(0.0)
-			else:
-				casting = false
-				charging = true
-				charge_time = 0.0
-				sprite.play("charge")
-	elif charging:
-		charge_time += delta
-		mana = maxf(mana - CHARGE_MANA_PER_SECOND * delta, 0.0)
-		if charge_time >= CHARGE_MAX_TIME or mana <= 0.0:
-			_fire_charged()
-
 	if reload_timer > 0.0:
 		reload_timer -= delta
 		if reload_timer <= 0.0 and _reload_pending:
 			_reload_pending = false
-			mana = minf(mana + RELOAD_MANA, MAX_MANA)
-			reload_cooldown_timer = RELOAD_COOLDOWN
-			_spawn_impact(global_position + Vector2(0, -80), Color(0.45, 0.85, 1.0))
+			var need := MAG_SIZE - ammo_mag
+			var moved := mini(need, ammo_reserve)
+			ammo_mag += moved
+			ammo_reserve -= moved
+			_spawn_impact(global_position + Vector2(float(facing) * 30.0, -104),
+				Color(1.0, 0.85, 0.45))
 
 	if interact_timer > 0.0:
 		interact_timer -= delta
 		if interact_timer <= 0.0 and _interact_pending:
 			_interact_pending = false
-			add_essence(INTERACT_ESSENCE)
 			if is_instance_valid(_pending_chest):
+				_apply_chest(_pending_chest)
 				_pending_chest.set_meta("opened", true)
 				interacted.emit(_pending_chest)
 			_pending_chest = null
 
 
-# ---------------- combate e magia ----------------
+# ---------------- armas e combate ----------------
 
-func _start_cast() -> void:
-	shoot_timer = SHOOT_COOLDOWN
-	mana -= MANA_COST
-	casting = true
-	charging = false
-	_pending_shoot = false
-	_cast_timer = CAST_TIME
+func _aim_direction() -> Vector2:
+	if aim_override.length() > 0.01:
+		return aim_override.normalized()
+	var origin := global_position + Vector2(0, -112)
+	var to_mouse := get_global_mouse_position() - origin
+	if to_mouse.length() < 10.0:
+		return Vector2(float(facing), 0)
+	return to_mouse.normalized()
+
+
+func _hand_anchor() -> Vector2:
+	# Punho da guarda/shoot do sprite (escala 0,47, figura ~167px).
+	return Vector2(float(facing) * 26.0, -108.0)
+
+
+func equip_weapon(which: int) -> void:
+	if which == 1 and not has_pistol:
+		return
+	if current_weapon == which:
+		return
+	current_weapon = which
+	_cancel_reload()
+	if which == 1:
+		var aim_x := _aim_direction().x
+		if absf(aim_x) > 0.2:
+			facing = 1 if aim_x > 0.0 else -1
+			sprite.flip_h = facing < 0
+		notify.emit("Pistola equipada — clique atira, R recarrega")
+	else:
+		notify.emit("Desarmada — clique: soco/soco/chute")
+
+
+func unlock_pistol() -> void:
+	if has_pistol:
+		add_ammo(UNLOCK_RESERVE, true)
+		return
+	has_pistol = true
+	ammo_mag = MAG_SIZE
+	ammo_reserve += UNLOCK_RESERVE
+	current_weapon = 1
+	notify.emit("Pistola desbloqueada!")
+
+
+func add_ammo(amount: int, announce: bool = false) -> void:
+	ammo_reserve += amount
+	if announce:
+		notify.emit("+%d munição" % amount)
+
+
+func _apply_chest(chest: Node) -> void:
+	var kind := str(chest.get_meta("kind")) if chest.has_meta("kind") else "essence"
+	match kind:
+		"pistol":
+			unlock_pistol()
+		"ammo":
+			add_ammo(AMMO_CHEST_AMOUNT, true)
+		_:
+			add_essence(INTERACT_ESSENCE)
+			notify.emit("+%d essência" % INTERACT_ESSENCE)
+	_spawn_impact(chest.global_position + Vector2(0, -46),
+		Color(1.0, 0.85, 0.45))
+
+
+func try_fire() -> bool:
+	if current_weapon != 1 or not has_pistol or dead \
+			or reload_timer > 0.0 or attack_timer > 0.0 \
+			or blocking or climbing or in_water or stun_timer > 0.0 \
+			or revive_timer > 0.0 or victory_timer > 0.0:
+		return false
+	if fire_timer > 0.0:
+		return false
+	if ammo_mag <= 0:
+		# Clique seco + prompt (sem metralhar a mensagem).
+		fire_timer = 0.3
+		dry_fires += 1
+		if _dry_msg_timer <= 0.0:
+			_dry_msg_timer = 1.2
+			if ammo_reserve > 0:
+				notify.emit("Pente vazio — aperte R para recarregar")
+			else:
+				notify.emit("Sem munição! Procure baús e zumbis")
+		return false
+	fire_timer = FIRE_COOLDOWN
+	ammo_mag -= 1
+	shots_fired += 1
+	last_shot_damage = PISTOL_DAMAGE
+	_shoot_anim_timer = 0.22
 	land_timer = 0.0
-	sprite.play("cast")
-
-
-func _fire_charged() -> void:
-	_fire(clampf(charge_time / CHARGE_MAX_TIME, 0.0, 1.0))
-
-
-func _fire(charge_fraction: float) -> void:
-	casting = false
-	charging = false
-	_pending_shoot = false
-	_shoot_anim_timer = 0.28
-	sprite.play("shoot")
-	var damage := int(round(10.0 + 20.0 * charge_fraction))
-	var power_scale := 1.0 + charge_fraction
-	last_shot_damage = damage
-	last_shot_scale = power_scale
-	var origin := global_position + Vector2(0, -62)
-	var target := get_global_mouse_position()
-	var direction := target - origin
-	if direction.length() < 8.0:
-		direction = Vector2(float(facing), 0)
-	direction = direction.normalized()
-	facing = 1 if direction.x >= 0.0 else -1
+	var dir := _aim_direction()
+	facing = 1 if dir.x >= 0.0 else -1
 	sprite.flip_h = facing < 0
-	var projectile := Area2D.new()
-	projectile.set_script(ProjectileScript)
-	projectile.global_position = origin + direction * 26.0
-	get_parent().add_child(projectile)
-	projectile.launch(direction, PROJECTILE_SPEED + 180.0 * charge_fraction,
-		damage, power_scale)
-	last_projectile = projectile
+	sprite.play("shoot")  # gesto de tiro do pacote
+	var muzzle := global_position + _hand_anchor() + dir * 38.0
+	var bullet := Node2D.new()
+	bullet.set_script(BulletScript)
+	bullet.global_position = muzzle
+	get_parent().add_child(bullet)
+	bullet.launch(dir, PISTOL_DAMAGE, BULLET_SPEED)
+	last_bullet = bullet
+	if pistol:
+		pistol.fire_flash()
+	_spawn_smoke(muzzle, dir)
+	var casing := Node2D.new()
+	casing.set_script(CasingScript)
+	get_parent().add_child(casing)
+	casing.eject(global_position + _hand_anchor() + Vector2(0, -8), facing)
+	# Recuo leve no corpo + tremida curta de câmera.
+	if is_on_floor():
+		velocity.x -= dir.x * 55.0
+	_screen_shake_small()
+	return true
 
 
-func _cancel_cast() -> void:
-	casting = false
-	charging = false
-	_pending_shoot = false
-	charge_time = 0.0
+func start_reload() -> bool:
+	if current_weapon != 1 or not has_pistol or reload_timer > 0.0 \
+			or attack_timer > 0.0 or dead or stun_timer > 0.0:
+		return false
+	if ammo_mag >= MAG_SIZE:
+		return false
+	if ammo_reserve <= 0:
+		if _dry_msg_timer <= 0.0:
+			_dry_msg_timer = 1.2
+			notify.emit("Sem munição de reserva!")
+		return false
+	reload_timer = RELOAD_TIME
+	_reload_pending = true
+	sprite.play("reload")
+	return true
+
+
+func _spawn_smoke(at: Vector2, dir: Vector2) -> void:
+	var p := CPUParticles2D.new()
+	p.global_position = at
+	p.z_index = 6
+	p.amount = 7
+	p.lifetime = 0.55
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.direction = dir
+	p.spread = 26.0
+	p.initial_velocity_min = 35.0
+	p.initial_velocity_max = 85.0
+	p.gravity = Vector2(0, -95)  # fumaça leve sobe e dissipa
+	p.damping_min = 60.0
+	p.damping_max = 110.0
+	p.scale_amount_min = 2.5
+	p.scale_amount_max = 5.5
+	p.color = Color(0.82, 0.8, 0.78, 0.4)
+	get_parent().add_child(p)
+	p.emitting = true
+	get_tree().create_timer(0.9).timeout.connect(p.queue_free)
+
+
+func _screen_shake_small() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var tween := create_tween()
+	tween.tween_property(cam, "offset",
+		Vector2(randf_range(-2.5, 2.5), randf_range(-2, 2)), 0.03)
+	tween.tween_property(cam, "offset", Vector2.ZERO, 0.06)
+
+
+func _update_pistol_visual() -> void:
+	if pistol == null:
+		return
+	var show := current_weapon == 1 and has_pistol and not dead \
+		and attack_timer <= 0.0 and not blocking and not climbing \
+		and not in_water and interact_timer <= 0.0 \
+		and victory_timer <= 0.0 and stun_timer <= 0.0 \
+		and revive_timer <= 0.0
+	pistol.visible = show
+	if not show:
+		return
+	pistol.position = _hand_anchor()
+	var dir := _aim_direction()
+	if reload_timer > 0.0:
+		# Recarregando: cano abaixado, perto do peito.
+		dir = Vector2(float(facing) * 0.55, 0.85).normalized()
+		pistol.position = Vector2(float(facing) * 20.0, -100.0)
+	pistol.rotation = dir.angle()
+	pistol.scale = Vector2(0.8, -0.8 if dir.x < 0.0 else 0.8)
 
 
 func _cancel_reload() -> void:
@@ -767,7 +875,6 @@ func take_damage(amount: int, from_position: Vector2, source: Node = null) -> vo
 	health -= amount
 	invincible_timer = INVINCIBLE_TIME
 	hurt_timer = 0.40
-	_cancel_cast()
 	_cancel_reload()
 	_interact_pending = false
 	interact_timer = 0.0
@@ -803,7 +910,6 @@ func _apply_stun() -> void:
 		return
 	stun_timer = STUN_TIME
 	_cancel_attack()
-	_cancel_cast()
 	sprite.play("stun")
 
 
@@ -811,7 +917,6 @@ func _die() -> void:
 	dead = true
 	health = maxi(health, 0)
 	_cancel_attack()
-	_cancel_cast()
 	_cancel_reload()
 	if climbing:
 		_set_climbing(false)
@@ -841,14 +946,12 @@ func respawn(at_position: Vector2) -> void:
 	global_position = at_position
 	velocity = Vector2.ZERO
 	health = MAX_HEALTH
-	mana = MAX_MANA
 	dead = false
 	in_water = false
 	submerged = false
 	if climbing:
 		_set_climbing(false)
 	_cancel_attack()
-	_cancel_cast()
 	_cancel_reload()
 	stun_timer = 0.0
 	hurt_timer = 0.0
@@ -883,18 +986,12 @@ func _update_animation(direction: float) -> void:
 	if hurt_timer > 0.0:
 		_set_anim("hurt")
 		return
-	if casting:
-		sprite.speed_scale = 1.0  # cast do pacote já dura 0,20s
-		_set_anim("cast")
-		return
-	if charging:
-		_set_anim("charge")
-		return
 	if _shoot_anim_timer > 0.0:
 		sprite.speed_scale = 1.0  # shoot do pacote já dura 0,20s
 		_set_anim("shoot")
 		return
 	if reload_timer > 0.0:
+		sprite.speed_scale = 0.42  # anim de 0,5s esticada p/ 1,2s
 		_set_anim("reload")
 		return
 	if interact_timer > 0.0:
@@ -944,9 +1041,6 @@ func _update_modulate() -> void:
 	var color := Color.WHITE
 	if submerged:
 		color = Color(0.62, 0.85, 1.15)  # tint azulado submersa
-	if charging:
-		var frac := clampf(charge_time / CHARGE_MAX_TIME, 0.0, 1.0)
-		color = color.lerp(Color(0.75, 0.95, 1.6), frac * 0.8)
 	if hurt_timer > 0.22:
 		color = Color(2.5, 0.5, 0.5)
 	if invincible_timer > 0.0 and not dead and revive_timer <= 0.0 \

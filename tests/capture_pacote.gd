@@ -38,10 +38,13 @@ func _ready() -> void:
 	motion.position = Vector2(1100, 360)
 	motion.global_position = Vector2(1100, 360)
 	Input.parse_input_event(motion)
-	Input.action_press("shoot")
+	player.unlock_pistol()
+	player.aim_override = Vector2(1, -0.15)
+	await get_tree().create_timer(0.4).timeout
+	Input.action_press("attack")
 	await get_tree().create_timer(0.1).timeout
-	Input.action_release("shoot")
-	await get_tree().create_timer(1.2).timeout  # cast/shoot + fireball
+	Input.action_release("attack")
+	await get_tree().create_timer(1.2).timeout  # tiro de pistola + tracer
 	capturing = false
 	print("CAPTURA PACOTE OK quadros=", frame_no)
 	get_tree().quit(0)

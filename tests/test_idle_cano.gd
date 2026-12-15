@@ -1,6 +1,6 @@
 extends Node
 ## Testes: idle fluido (12 quadros, pés fixos, sem salto idle<->corrida)
-## e controles novos (clique = soco sem mana; F = magia com mana).
+## e controles (clique = soco desarmada; F = soco; sem magia/mana).
 
 var failures: Array[String] = []
 
@@ -69,7 +69,6 @@ func _ready() -> void:
 	zombie.stagger_timer = 0.0
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	player.mana = 100.0
 	var motion := InputEventMouseMotion.new()
 	motion.position = Vector2(1100, 360)
 	motion.global_position = Vector2(1100, 360)
@@ -81,16 +80,17 @@ func _ready() -> void:
 	for i in 20:
 		await get_tree().physics_frame
 	check(zombie.health == 22, "clique (soco) causou 8 de dano (vida %d)" % zombie.health)
-	check(player.mana >= 99.0, "soco nao gastou mana (%.1f)" % player.mana)
+	check(player.get("mana") == null, "soco sem mana")
 
-	# F atira magia gastando mana.
-	player.mana = 100.0
-	player.shoot_timer = 0.0
-	Input.action_press("shoot")
+	# F = soco (magia removida).
+	zombie.health = 30
+	zombie.global_position = player.global_position + Vector2(75, 0)
 	await get_tree().physics_frame
+	Input.action_press("melee_f")
 	await get_tree().physics_frame
-	Input.action_release("shoot")
-	check(player.mana <= 90.5, "F atirou magia gastando mana (%.1f)" % player.mana)
+	Input.action_release("melee_f")
+	for i in 35: await get_tree().physics_frame
+	check(zombie.health < 30, "F socou (30 -> %d)" % zombie.health)
 
 	if failures.is_empty():
 		print("TODOS OS TESTES PASSARAM")
