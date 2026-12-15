@@ -100,3 +100,78 @@
 - Follow-through com atraso: rabo de cavalo, mochila/frascos e barra da jaqueta balançam alguns quadros depois do tronco. Pés plantados (solas pixel-idênticas em todos os quadros, y=320) com microajuste vivo no calcanhar traseiro acima da sola. Rosto limpo em todos os quadros (verificado ampliado na folha de contato), skin unificada verde mantida.
 - Verificação: GIF de aprovação luna-idle-sf6.gif (60fps, loop de 1s) e folha de contato com zoom do rosto contato-idle-sf6.png na pasta do goal.
 - Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-idle-guarda-sf6-windows.zip.
+
+## Rework total de animações da Luna — INTEGRAÇÃO CONCLUÍDA em 15/12/2026
+- As 3 frentes de arte entregaram os sprites (360x320, .import prontos); a
+  integração implementou todas as mecânicas/estados no código, sem gerar
+  imagem nova. Preservados: movimentação Celeste (coyote/buffer/pulo
+  variável), combo soco/soco/chute sem mana, bola de fogo azul, hitbox do
+  zumbi com cabeça, idle guarda SF6 60q/60fps sem squash/pulso, skin única.
+  Os antigos luna_jump_16..23 já não estavam no disco (jump refeito tem
+  16 quadros); os .import deles foram deletados do GitHub.
+- Tabela de animações (nome — quadros/FPS — tecla/gatilho):
+  idle 60/60 loop (parada) · run 30/60 (A/D) · walk 28/30 (Ctrl+A/D) ·
+  jump 16/30 (subida do pulo) · fall 16/30 loop (descida, offset +9px e
+  inclinação leve compensam a pose horizontal) · land 16/30 (pouso com
+  velocidade, 0,35s sem travar) · dash 16/40 (Shift, com fantasmas de
+  rastro) · crouch 12/12 loop (S/↓, cápsula 84→48px) · crouch_walk 24/24
+  (S+A/D) · climb 24/24 (W/S na escada x≈620 do chão à plataforma y=520;
+  gravidade desligada, colisão do mundo desligada na escada, Espaço sai
+  pulando, topo pousa na plataforma) · swim 24/24 (piscina no buraco do
+  chão x1300-1450, superfície y=652, fundo y=860; A/D nada, W sobe, S
+  mergulha, tint azulado submersa, Espaço na superfície sai pulando, sem
+  dano de afogamento) · punch/kick 30/60 (clique esquerdo, combo) ·
+  cast 24/60 (toque de F: cast curto de 0,20s com anim acelerada) ·
+  shoot 24/60 (lança a bola mirando o mouse) · charge 30/60 (segurar F:
+  loop só da sustentação 18-29, até 1s, mana extra +10 no máximo, soltar
+  lança dano 10→30 e escala 1x→2x) · reload 30/60 (R: +50 de mana em
+  0,5s, cooldown 4s, só parada no chão, cancela ao tomar dano — adaptação
+  de "recarregar" para recanalizar mana) · block 30/60 (botão direito
+  segurado: loop 16-29, anda a 90px/s, dano -70%, empurrão fraco) ·
+  parry 18/60 (apertar botão direito até 0,18s antes do impacto: dano
+  zero e zumbi atordoado 1,5s com estrelas; janela exposta p/ teste via
+  parry_window_timer e take_damage(amount, from, source)) · hurt 16/30
+  (dano, sem travar) · stun 28/30 loop (dano único ≥25 ou queda livre
+  >420px, 1,2s com estrelas por código; dano de zumbi 10 não atordoa) ·
+  death 30/30 (morte: 1s no chão antes da mensagem) · revive 30/30
+  (respawn, invencível, controle só depois) · interact 24/30 (E no baú
+  x=360: +5 essência uma vez, tampa muda de cor, prompt "[E] abrir o
+  baú") · victory 30/30 loop (derrotar os 4 zumbis ou tecla V de debug,
+  2s e volta ao idle).
+- Adaptações registradas: cadência de tiro rápido caiu de ~4/s para o
+  ciclo cast+shoot (~0,40s) por causa das animações novas; segurar F não
+  atira mais em rajada (vira charge); W/↑ perto da escada escala e na
+  água sobe em vez de pular (Espaço continua pulando/saindo); defesa e
+  recanalização só no chão; ataque/magia/defesa desativados escalando e
+  nadando; charge/block repetem só o trecho de sustentação via
+  animation_finished.
+- Inputs novos no project.godot: walk (Ctrl), crouch (S/↓), move_up
+  (W/↑), move_down (S/↓), block (botão direito), reload (R), interact
+  (E), victory_debug (V). Nomes antigos mantidos.
+- HUD: título "Rework de animações" + instruções completas em 2 linhas;
+  placas no mundo marcam escada e água; prompt [E] no baú.
+- Testes headless: novo tests/test_rework.tscn cobrindo as 25 animações
+  (contagens/FPS/loop e avanço de quadros), walk vs run, jump→fall→land,
+  dash+rastro, crouch+hitbox, climb até a plataforma, swim/mergulho/tint/
+  saída, cast+shoot gastando mana e projétil saindo, charge com dano e
+  escala maiores, reload+cooldown, block -70%, parry anulando e
+  atordoando o zumbi, hurt, stun por dano forte (e não por dano 10),
+  interact +5 essência, victory por V e por limpar os 4 zumbis,
+  death→revive no respawn automático, regressões de combo sem mana e
+  tiro na cabeça — ALL PASS. Regressões test_combo, test_melhorias,
+  test_skin60 e test_idle_calmo ALL PASS; cena principal 300 frames sem
+  erros. Screenshots reais (Xvfb): rework-screenshot-escada-bau.png e
+  rework-screenshot-agua.png; folha de contato completa das 25
+  animações: contato-rework-todas.png (pasta do goal).
+- Build: SOMENTE Windows:
+  ~/workspace/your_files/ultimo-amanhecer-rework-animacoes-windows.zip
+  (exe com PCK embutido de 133.054.736 bytes ≈ 127 MB + LEIA-ME.txt com
+  todos os controles e onde ficam escada/água/baú; ZIP de 77.293.329
+  bytes ≈ 74 MB, integridade conferida com unzip -t).
+- Limitações das frentes de arte (resumo honesto): walk foi feito às
+  pressas (ciclo menos polido que run); climb/swim usam interpolação
+  entre poucos quadros-chave (movimento mais suave que desenhado);
+  interact/victory têm deriva chibi (proporções mais fofas, 1 frasco
+  visível); revive em vista 3/4 destoa um pouco do perfil das outras;
+  fall é pose horizontal com base acima do chão da célula (compensado
+  por offset no código). Cenário continua de formas simples e sem som.

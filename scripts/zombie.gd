@@ -15,6 +15,8 @@ const GRAVITY := 2000.0
 const ALERT_TIME := 0.35
 const STAGGER_TIME := 0.22
 
+signal died
+
 var health := 30
 var spawn_x := 0.0
 var patrol_dir := 1
@@ -22,6 +24,8 @@ var attack_timer := 0.0
 var attack_windup_timer := -1.0
 var flash_timer := 0.0
 var stagger_timer := 0.0
+var stun_timer := 0.0
+var _stars: CPUParticles2D
 var alert_timer := 0.0
 var aggro := false
 var dead := false
@@ -45,6 +49,7 @@ func _ready() -> void:
 	speed_factor = randf_range(0.85, 1.2)
 	bob_time = randf() * TAU
 	_build_hurtbox()
+	_build_stars()
 	_build_sprite_frames()
 	sprite.speed_scale = speed_factor
 	sprite.play("walk")
@@ -67,6 +72,34 @@ func _build_hurtbox() -> void:
 	shape.position = Vector2(2, -89)
 	hurtbox.add_child(shape)
 	add_child(hurtbox)
+
+
+func _build_stars() -> void:
+	# Estrelas do atordoamento (parry da Luna), por código.
+	_stars = CPUParticles2D.new()
+	_stars.position = Vector2(0, -196)
+	_stars.z_index = 6
+	_stars.amount = 12
+	_stars.lifetime = 0.7
+	_stars.direction = Vector2(0, -1)
+	_stars.spread = 180.0
+	_stars.initial_velocity_min = 25.0
+	_stars.initial_velocity_max = 65.0
+	_stars.gravity = Vector2.ZERO
+	_stars.scale_amount_min = 2.0
+	_stars.scale_amount_max = 4.0
+	_stars.color = Color(1.0, 0.9, 0.35)
+	_stars.emitting = false
+	add_child(_stars)
+
+
+func apply_stun(duration: float) -> void:
+	if dead:
+		return
+	stun_timer = maxf(stun_timer, duration)
+	attack_windup_timer = -1.0
+	velocity.x = 0.0
+	sprite.modulate = Color(0.85, 0.9, 1.15)
 
 
 func _build_sprite_frames() -> void:
@@ -96,6 +129,17 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(velocity.y + GRAVITY * delta, 980.0)
 	else:
 		velocity.y = 0.0
+
+	# Atordoado (parry): parado, com estrelas, sem atacar.
+	if _stars:
+		_stars.emitting = stun_timer > 0.0
+	if stun_timer > 0.0:
+		stun_timer -= delta
+		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
+		if stun_timer <= 0.0 and flash_timer <= 0.0:
+			sprite.modulate = Color.WHITE
+		move_and_slide()
+		return
 
 	# Recuo ao tomar dano: pausa breve sendo empurrado para trás.
 	if stagger_timer > 0.0:
@@ -143,7 +187,7 @@ func _physics_process(delta: float) -> void:
 			var dist := global_position.distance_to(player.global_position)
 			if dist <= ATTACK_RANGE + 26.0 and absf(player.global_position.y - global_position.y) < 110.0:
 				if player.has_method("take_damage"):
-					player.take_damage(ATTACK_DAMAGE, global_position)
+					player.take_damage(ATTACK_DAMAGE, global_position, self)
 
 	if move_dir != 0.0:
 		_face(move_dir)
@@ -192,6 +236,7 @@ func take_damage(amount: int, direction: Vector2) -> void:
 
 func _die() -> void:
 	dead = true
+	died.emit()
 	collision_layer = 0
 	collision_mask = 0
 	if hurtbox:

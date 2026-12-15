@@ -24,4 +24,4 @@ position_smoothing_speed = 6.0
 limit_left = -200
 limit_top = -700
 limit_right = 3400
-limit_bottom = 760
+limit_bottom = 920

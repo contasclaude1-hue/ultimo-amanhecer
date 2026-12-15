@@ -6,6 +6,7 @@ extends Area2D
 
 var velocity := Vector2.ZERO
 var damage := 10
+var power_scale := 1.0
 var life := 1.2
 var age := 0.0
 var _hit_done := false
@@ -15,6 +16,7 @@ var _trail: GPUParticles2D
 
 
 func _ready() -> void:
+	add_to_group("projectile")
 	collision_layer = 8
 	collision_mask = 1 | 32  # mundo + hurtbox dos inimigos
 	var shape := CollisionShape2D.new()
@@ -74,7 +76,11 @@ func _build_light() -> void:
 	add_child(_light)
 
 
-func launch(direction: Vector2, speed: float) -> void:
+func launch(direction: Vector2, speed: float, p_damage: int = 10,
+		p_power_scale: float = 1.0) -> void:
+	damage = p_damage
+	power_scale = p_power_scale
+	scale = Vector2.ONE * power_scale
 	velocity = direction.normalized() * speed
 	rotation = velocity.angle()
 	if _trail:
