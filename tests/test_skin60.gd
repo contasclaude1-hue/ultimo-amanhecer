@@ -11,11 +11,11 @@ func _ready() -> void:
 	check(sprite.sprite_frames.get_frame_count("run") == 30, "run 30 quadros")
 	check(sprite.sprite_frames.get_frame_count("punch") == 30, "punch 30 quadros")
 	check(sprite.sprite_frames.get_frame_count("kick") == 30, "kick 30 quadros")
-	check(absf(sprite.sprite_frames.get_animation_speed("idle") - 30.0) < 0.01, "idle 30fps")
+	check(absf(sprite.sprite_frames.get_animation_speed("idle") - 15.0) < 0.01, "idle 15fps calmo")
 	check(absf(sprite.sprite_frames.get_animation_speed("punch") - 60.0) < 0.01, "punch 60fps")
 	for i in 30: await get_tree().physics_frame
 	var pos0: Vector2 = player.global_position; var seen := {}; sprite.play("idle")
-	for i in 130:
+	for i in 260:
 		await get_tree().physics_frame; seen[sprite.frame] = true
 	check(seen.size() >= 55, "idle ciclou quadros (%d)" % seen.size())
 	check(player.global_position.distance_to(pos0) < 2.0, "idle sem salto")

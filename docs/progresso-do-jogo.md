@@ -85,3 +85,11 @@
 - Verificação: folha de contato com todas as animações + zoom do rosto do idle (contato-skin-unificada.png) e GIFs luna-idle-60.gif / luna-combo-60fps.gif na pasta do goal.
 - Testes headless: test_skin60 (idle 60 ciclando todos, sem salto), test_combo e test_melhorias ALL PASS; cena principal 300 frames sem erros.
 - Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-skin-unificada-windows.zip.
+
+## Etapa 2 — idle calmo, sem pulso (feedback do Maycon, 15/12/2026)
+- Feedback: "não gostei, parece que o personagem tá com animação de pulse de coração".
+- Causa: combinação de três coisas no idle anterior — (1) micro-movimento por código com escala X/Y senoidal + oscilação vertical + inclinação rítmica sincronizados ao ciclo; (2) ciclo curto de 2s (60 quadros a 30fps); (3) os próprios quadros variavam muito de posição/escala (caixa do sprite variava dezenas de px entre quadros, pés entre y=311 e y=320, rabo de cavalo balançando forte). Resultado: corpo inteiro expandindo/contraindo em ritmo de batimento.
+- Correção: micro-movimento do idle removido por completo do código (sem escala senoidal, sem oscilação, sem inclinação parada; corrida/combate/dash/pulo inalterados). Idle refeito a partir de um único quadro limpo da skin unificada (jaqueta verde remendada, mochila com frascos azuis, cabelo longo): 60 quadros a 15fps = ciclo calmo de 4s, movimento mínimo e localizado — respiração só no peito/ombros (deslocamento máximo ~1px), ponta do rabo de cavalo balançando devagar (~1,7px), piscada natural nos quadros 52-57. Cabeça/rosto pixel-idênticos ao quadro limpo em todos os quadros (exceto a piscada, com sobrancelha intacta, verificado ampliado), pés e pernas totalmente fixos, caixa do sprite estável (variação de 1px; altura constante de 300px, pés sempre em y=320).
+- Verificação: GIF luna-idle-calmo.gif e folha de contato com zoom do rosto contato-idle-calmo.png na pasta do goal.
+- Testes headless: novo tests/test_idle_calmo.tscn (idle 60 quadros a 15fps ciclando todos, desvio 0,00px, variação de escala 0,0000, oscilação vertical 0,00px, rotação 0,0000 rad) ALL PASS; test_combo, test_melhorias e test_skin60 (atualizado para 15fps) ALL PASS; cena principal 300 frames sem erros.
+- Build: SOMENTE Windows: ~/workspace/your_files/ultimo-amanhecer-etapa2-idle-calmo-windows.zip.
