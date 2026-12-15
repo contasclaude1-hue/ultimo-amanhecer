@@ -497,3 +497,33 @@
   assets/sprites/armas/<arma>/luna_<arma>_{climb,swim,block,parry,
   stun,interact,victory,crouch_walk}_0{0,1,2}.png 168), além dos
   .import correspondentes e das fontes DejaVu.
+
+## Correção de direção (15/12/2026, bug reportado pelo Maycon)
+
+- Bug: "ao mudar a direção da visão rápido, o personagem fica em
+  um loop entre direita e esquerda, parecendo que tá girando".
+  Reproduzido headless: 60 flips em 60 frames alternando a mira.
+- Causa: 8 pontos do player.gd mudavam facing/flip_h pelo sinal
+  instantâneo da mira/movimento, sem zona morta — movimento e mira
+  brigavam a cada frame; e a origem da mira dependia do facing
+  (peito +30px para o lado olhado), realimentando o flip ao cruzar
+  o eixo da Luna.
+- Correção: autoridade única de direção (_update_facing, uma
+  decisão por frame; mirando/atirando a mira manda mesmo andando,
+  andando sem mirar o movimento manda, parada armada segue a mira),
+  zona morta de 56px em torno do eixo (histerese: dentro dela
+  mantém a direção), tempo mínimo de 0,12s entre flips pela mira
+  (movimento/dash respondem na hora) e origem da mira fixa no
+  peito. Vale desarmada e armada; tiro sai na direção da mira.
+- Teste novo tests/test_direcao.tscn ALL PASS: mouse cruzando o
+  eixo dentro da zona morta (±40px, 60 frames) = 0 flips;
+  cruzamento claro sustentado = 1 flip; alternância ampla rápida
+  (±220px/frame, 60 frames) = 7 flips (antes 60); andando com
+  mira na zona morta = 0 flips; tiro para a esquerda após virar OK.
+- Regressões test_armas, test_zumbis, test_combo, test_rework e
+  test_mundo ALL PASS; cena principal 300 frames sem erros.
+- Vídeo de prova tela inteira 1280x720 60fps (Movie Maker):
+  goal files/prova-correcao-direcao.mp4 — mira cruzando o eixo
+  rápido sem girar, cruzamentos claros, tiros e andar nos dois
+  sentidos. Entrega ao Maycon: somente o vídeo; build Windows
+  recompilada e guardada (ultimo-amanhecer-mundo-windows.zip).

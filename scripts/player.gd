@@ -93,6 +93,13 @@ const ANIMATIONS := {
 
 const AIM_LIMIT_RAD := 1.40  # mira até ~80° da horizontal (poses cima/baixo)
 const AIM_HOLD_TIME := 0.65  # segura a pose de mira após atirar
+# Direção (facing) com histerese: a mira só vira a Luna quando o
+# mouse passa claramente do outro lado dela (zona morta em px em
+# torno do eixo) e há um tempo mínimo entre flips. Sem isso, cruzar
+# o eixo rápido alternava flip_h a cada frame e ela parecia girar
+# em loop (bug reportado em 15/12/2026).
+const AIM_FLIP_DEADZONE := 56.0  # px além do eixo para virar pela mira
+const FLIP_MIN_INTERVAL := 0.12  # s mínimos entre flips pela mira
 
 const BulletScript := preload("res://scripts/bullet.gd")
 const CasingScript := preload("res://scripts/casing.gd")
@@ -116,7 +123,9 @@ var ammo_reserve: int:
 	get: return reserves[current_weapon if current_weapon > 0 else 1]
 	set(v): reserves[current_weapon if current_weapon > 0 else 1] = v
 var aim_override := Vector2.ZERO  # testes/vídeo: direção fixa de mira
+var aim_point_override := Vector2.INF  # testes/vídeo: ponto global da mira
 var facing := 1
+var _flip_cooldown := 0.0
 var dead := false
 
 # Regiões da fase (main.gd confirma os mesmos valores).
@@ -330,6 +339,58 @@ func _control_locked() -> bool:
 		or victory_timer > 0.0 or interact_timer > 0.0
 
 
+func _mouse_global() -> Vector2:
+	if aim_point_override.is_finite():
+		return aim_point_override
+	return get_global_mouse_position()
+
+
+func _aim_offset_x() -> float:
+	# Deslocamento horizontal da mira em relação ao eixo da Luna.
+	if aim_override.length() > 0.01:
+		return signf(aim_override.x) * 400.0
+	return _mouse_global().x - global_position.x
+
+
+func _request_facing(desired: int, force := false) -> void:
+	# Único ponto que muda facing/flip_h. Flips pela mira respeitam
+	# o tempo mínimo; movimento/dash (force) respondem na hora.
+	if desired == 0 or desired == facing:
+		return
+	if not force and _flip_cooldown > 0.0:
+		return
+	facing = desired
+	sprite.flip_h = facing < 0
+	_flip_cooldown = FLIP_MIN_INTERVAL
+
+
+func _face_toward_aim() -> void:
+	# Histerese: dentro da zona morta em torno do eixo, mantém a
+	# direção atual; só vira com o mouse claramente do outro lado.
+	var offset := _aim_offset_x()
+	if absf(offset) > AIM_FLIP_DEADZONE:
+		_request_facing(1 if offset > 0.0 else -1)
+
+
+func _update_facing(direction: float, locked: bool) -> void:
+	# Autoridade única de direção, uma decisão por frame (antes,
+	# movimento e mira brigavam e alternavam o flip a cada frame):
+	# - mirando/atirando armada: a mira manda (com zona morta),
+	#   mesmo andando — dá para recuar atirando sem girar;
+	# - andando sem mirar: o movimento manda, resposta imediata;
+	# - parada armada: vira para a mira com zona morta.
+	if locked or blocking or climbing or in_water or dash_timer > 0.0:
+		return
+	var aiming := current_weapon > 0 and (_aim_hold_timer > 0.0
+		or Input.is_action_pressed("attack"))
+	if aiming:
+		_face_toward_aim()
+	elif direction != 0.0:
+		_request_facing(1 if direction > 0.0 else -1, true)
+	elif current_weapon > 0:
+		_face_toward_aim()
+
+
 func _physics_process(delta: float) -> void:
 	_update_environment(delta)
 	_update_timers(delta)
@@ -338,16 +399,7 @@ func _physics_process(delta: float) -> void:
 	var direction := 0.0
 	if not locked and not climbing:
 		direction = Input.get_axis("move_left", "move_right")
-	if direction != 0.0 and not blocking:
-		facing = 1 if direction > 0.0 else -1
-		sprite.flip_h = facing < 0
-	if current_weapon > 0 and direction == 0.0 and not blocking \
-			and dash_timer <= 0.0 and not climbing and not in_water:
-		# Armada e parada: vira para a direção da mira.
-		var aim_x := _aim_direction().x
-		if absf(aim_x) > 0.2:
-			facing = 1 if aim_x > 0.0 else -1
-			sprite.flip_h = facing < 0
+	_update_facing(direction, locked)
 
 	if is_on_floor() and not climbing and not in_water:
 		coyote_timer = COYOTE_TIME
@@ -558,8 +610,7 @@ func _handle_inputs(direction: float, locked: bool) -> void:
 		_cancel_attack()
 		_cancel_reload()
 		if direction != 0.0:
-			facing = 1 if direction > 0.0 else -1
-			sprite.flip_h = facing < 0
+			_request_facing(1 if direction > 0.0 else -1, true)
 		dash_timer = DASH_TIME
 		dash_cooldown_timer = DASH_COOLDOWN
 		_ghost_timer = 0.0
@@ -675,6 +726,7 @@ func _nearest_chest() -> Node:
 # ---------------- timers ----------------
 
 func _update_timers(delta: float) -> void:
+	_flip_cooldown -= delta
 	dash_cooldown_timer -= delta
 	fire_timer -= delta
 	_dry_msg_timer -= delta
@@ -752,9 +804,11 @@ func _aim_direction() -> Vector2:
 	if aim_override.length() > 0.01:
 		raw = aim_override.normalized()
 	else:
-		var origin := global_position + Vector2(float(facing) * 30.0, -118)
-		var to_mouse := get_global_mouse_position() - origin
-		if to_mouse.length() < 10.0:
+		# Origem fixa no peito: depender do facing realimentava o
+		# flip quando o mouse cruzava o eixo da Luna.
+		var origin := global_position + Vector2(0.0, -118.0)
+		var to_mouse := _mouse_global() - origin
+		if to_mouse.length() < 28.0:
 			return Vector2(float(facing), 0)
 		raw = to_mouse.normalized()
 	var side := 1.0 if raw.x >= 0.0 else -1.0
@@ -810,10 +864,7 @@ func equip_weapon(which: int) -> void:
 		visual_weapon = which
 		_equip_anim = weapon_key(which) + "__draw"
 		_equip_anim_timer = _anim_duration(_equip_anim)
-		var aim_x := _aim_direction().x
-		if absf(aim_x) > 0.2:
-			facing = 1 if aim_x > 0.0 else -1
-			sprite.flip_h = facing < 0
+		_face_toward_aim()
 		notify.emit("%s equipada — clique atira, R recarrega, F soco"
 			% weapon_stats(which)["name"])
 	else:
@@ -907,9 +958,7 @@ func try_fire() -> bool:
 		dry_fires += 1
 		_dry_anim_timer = 0.35
 		_aim_hold_timer = AIM_HOLD_TIME
-		var dir0 := _aim_direction()
-		facing = 1 if dir0.x >= 0.0 else -1
-		sprite.flip_h = facing < 0
+		_face_toward_aim()
 		if _dry_msg_timer <= 0.0:
 			_dry_msg_timer = 1.2
 			if reserves[id] > 0:
@@ -923,8 +972,7 @@ func try_fire() -> bool:
 	last_shot_damage = int(stats["damage"])
 	land_timer = 0.0
 	var dir := _aim_direction()
-	facing = 1 if dir.x >= 0.0 else -1
-	sprite.flip_h = facing < 0
+	_face_toward_aim()
 	visual_weapon = id
 	# Pose de tiro do pacote; submetralhadora não tem fire_*:
 	# mantém aim_* e o clarão conta a história (lacuna documentada).
@@ -1059,10 +1107,7 @@ func _start_attack() -> void:
 	_equip_anim_timer = 0.0
 	if combo_window_timer <= 0.0:
 		combo_index = 0
-	var aim_x := get_global_mouse_position().x - global_position.x
-	if absf(aim_x) > 12.0:
-		facing = 1 if aim_x > 0.0 else -1
-		sprite.flip_h = facing < 0
+	_face_toward_aim()
 	attack_timer = ATTACK_DURATION
 	attack_elapsed = 0.0
 	attack_hit_done = false
@@ -1269,8 +1314,7 @@ func _update_animation(direction: float) -> void:
 			and (_aim_hold_timer > 0.0 or Input.is_action_pressed("attack")):
 		# Pose de mira do pacote (5 direções) seguindo o mouse.
 		var dir := _aim_direction()
-		facing = 1 if dir.x >= 0.0 else -1
-		sprite.flip_h = facing < 0
+		_face_toward_aim()
 		_set_anim(_aim_state(dir))
 		sprite.speed_scale = 0.0
 		return
