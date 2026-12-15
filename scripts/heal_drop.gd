@@ -20,8 +20,10 @@ func _ready() -> void:
 	var glow := Sprite2D.new()
 	glow.texture = load(
 		"res://assets/efeitos/arsenal/efeito_brilho_drop_01.png")
-	glow.offset = Vector2(0, -176)
-	glow.scale = Vector2.ONE * 0.55
+	# Brilho centrado no item (antes offset -176 deixava o
+	# brilho flutuando ~97px acima da caixa/bandagem).
+	glow.offset = Vector2(0, -44)
+	glow.scale = Vector2.ONE * 0.5
 	glow.z_index = -1
 	add_child(glow)
 	var spr := Sprite2D.new()

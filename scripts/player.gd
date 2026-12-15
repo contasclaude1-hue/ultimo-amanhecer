@@ -1625,9 +1625,15 @@ func _build_laser() -> void:
 
 
 func laser_visible_now() -> bool:
-	return laser_enabled and current_weapon > 0 and not dead \
-		and reload_timer <= 0.0 and not blocking and not climbing \
-		and not in_water and attack_timer <= 0.0
+	# Só armada E mirando de verdade (clique segurado ou pose de
+	# mira logo após atirar). Nunca desarmada, nunca idle/walk
+	# sem mirar, nunca no tutorial antes de pegar a arma.
+	var aiming := _aim_hold_timer > 0.0 \
+		or Input.is_action_pressed("attack") \
+		or _shoot_anim_timer > 0.0
+	return laser_enabled and current_weapon > 0 and aiming \
+		and not dead and reload_timer <= 0.0 and not blocking \
+		and not climbing and not in_water and attack_timer <= 0.0
 
 
 func _update_laser(delta: float) -> void:

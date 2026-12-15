@@ -892,13 +892,15 @@ func _build_water() -> void:
 
 
 func _build_ambient_fx() -> void:
-	if phase == 1:
+	if phase == 0 or phase == 1:
+		# Tutorial (0) e Fase 1: cidade ao amanhecer — sem goteira
+		# de hospital no céu (bug da gota gigante reportado).
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_fogo",
-			4, 12.0, Vector2(1040, 586), Vector2.ONE * 0.55, 1)
+			4, 12.0, Vector2(1040, 592), Vector2.ONE * 0.55, 1)
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_folhas",
-			4, 6.0, Vector2(700, 470), Vector2.ONE * 1.4, 5)
+			4, 6.0, Vector2(700, 500), Vector2.ONE * 0.8, 5)
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_folhas",
-			4, 6.0, Vector2(2300, 430), Vector2.ONE * 1.4, 5)
+			4, 6.0, Vector2(2300, 470), Vector2.ONE * 0.8, 5)
 		var fog := _anim_sprite(
 			"res://assets/mundo/efeitos/efeito_ambiente_neblina",
 			4, 3.0, Vector2(1600, 560), Vector2(2.6, 1.1), 5)
@@ -906,21 +908,24 @@ func _build_ambient_fx() -> void:
 		_sprite("res://assets/mundo/efeitos/efeito_ambiente_raio_sol.png",
 			Vector2(420, 330), Vector2.ONE * 1.6, -20,
 			Color(1, 1, 1, 0.35))
-	elif phase == 2 or phase == 0:
+	elif phase == 2:
 		# Hospital: goteiras, lâmpadas frias, poeira e neblina leve.
 		for gx in [900.0, 2400.0, 3900.0]:
-			_anim_sprite(
+			# Goteira discreta: sprite 192px, conteúdo até y=184;
+			# escala 0,45 e base encostada no chão (y=640).
+			var drip := _anim_sprite(
 				"res://assets/mundo/efeitos/efeito_ambiente_goteira",
-				4, 6.0, Vector2(gx, 420), Vector2.ONE * 0.9, 5)
+				4, 6.0, Vector2(gx, 600), Vector2.ONE * 0.45, 5)
+			drip.modulate.a = 0.85
 		for lx in [600.0, 2000.0, 3400.0, 4300.0]:
 			_sprite(
 				"res://assets/mundo/efeitos/efeito_ambiente_lampada_fria.png",
 				Vector2(lx, 300), Vector2.ONE * 1.1, -20,
 				Color(0.8, 0.95, 1, 0.5))
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_poeira",
-			4, 5.0, Vector2(1500, 470), Vector2.ONE * 1.4, 5)
+			4, 5.0, Vector2(1500, 560), Vector2.ONE * 0.9, 5)
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_poeira",
-			4, 5.0, Vector2(3300, 470), Vector2.ONE * 1.4, 5)
+			4, 5.0, Vector2(3300, 560), Vector2.ONE * 0.9, 5)
 		var fog2 := _anim_sprite(
 			"res://assets/mundo/efeitos/efeito_ambiente_neblina",
 			4, 3.0, Vector2(2600, 560), Vector2(2.6, 1.1), 5)
@@ -928,16 +933,16 @@ func _build_ambient_fx() -> void:
 	else:  # fases 3-8: poeira/neblina/luz conforme o tema
 		var mid := (world_left + world_right) / 2.0
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_poeira",
-			4, 5.0, Vector2(mid - 900, 470), Vector2.ONE * 1.3, 5)
+			4, 5.0, Vector2(mid - 900, 560), Vector2.ONE * 0.9, 5)
 		_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_poeira",
-			4, 5.0, Vector2(mid + 900, 470), Vector2.ONE * 1.3, 5)
+			4, 5.0, Vector2(mid + 900, 560), Vector2.ONE * 0.9, 5)
 		var fog3 := _anim_sprite(
 			"res://assets/mundo/efeitos/efeito_ambiente_neblina",
 			4, 3.0, Vector2(mid, 560), Vector2(2.6, 1.1), 5)
 		fog3.modulate.a = 0.32 if phase in [3, 6, 8] else 0.2
 		if phase in [4, 7]:
 			_anim_sprite("res://assets/mundo/efeitos/efeito_ambiente_fogo",
-				4, 12.0, Vector2(mid - 400, 586), Vector2.ONE * 0.5, 1)
+				4, 12.0, Vector2(mid - 400, 596), Vector2.ONE * 0.5, 1)
 
 
 func _build_exit() -> void:

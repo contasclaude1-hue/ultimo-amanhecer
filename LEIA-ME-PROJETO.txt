@@ -1,0 +1,59 @@
+O ÚLTIMO AMANHECER — PROJETO COMPLETO EDITÁVEL (Godot 4.3)
+
+COMO ABRIR
+1. Instale o Godot 4.3 (versão estável, godotengine.org).
+2. Extraia este ZIP numa pasta.
+3. Abra o Godot, clique em "Importar" e selecione o arquivo
+   project.godot desta pasta.
+4. Aperte F5 (ou o botão Play) para jogar. A cena principal é
+   scenes/main.tscn.
+5. Para gerar o executável Windows: Projeto > Exportar >
+   "Windows Desktop" (precisa baixar os templates de exportação
+   da mesma versão 4.3 na primeira vez).
+
+ONDE FICA CADA SISTEMA
+- scenes/main.tscn ......... cena principal (quase tudo é montado
+                              por código a partir dela)
+- scripts/main.gd ........... fases/tutorial, cenário, HUD/menus,
+                              loja, checkpoint, campanha/save,
+                              efeitos de ambiente (goteira, folhas,
+                              poeira, neblina, água)
+- scripts/player.gd ......... Luna: movimento, combate, armas,
+                              mira/laser, direção (facing), vida
+- scripts/zombie.gd ......... os 9 tipos de zumbi e drops
+- scripts/weapon_data.gd .... dados das 7 armas (dano, pente,
+                              recarga, ponto do cano)
+- scripts/phase_data.gd ..... dados/layout das 8 fases
+- scripts/campaign.gd ....... salvamento da campanha/inventário
+- scripts/audio.gd .......... sons/música (buses e volumes)
+- scripts/audio_data.gd ..... tabela de eventos de áudio
+- scripts/updater.gd ........ atualizador automático via GitHub
+- scripts/essence.gd ........ essência que voa até a Luna
+- scripts/ammo_drop.gd ...... caixa de munição dropada
+- scripts/heal_drop.gd ...... bandagem/kit dropados
+- scripts/bullet.gd ......... bala, rastro e impacto
+- assets/sprites/ ........... Luna (desarmada e 7 armas) e zumbis
+- assets/mundo/ ............. cenários das 8 fases, tiles,
+                              obstáculos, efeitos de ambiente
+- assets/itens/ ............. baús, drops, itens
+- assets/icones/ ............ ícones de HUD
+- assets/efeitos/ ........... clarões, impactos, brilhos
+- assets/audio/ ............. sons e músicas
+- tests/ .................... testes headless (test_*.tscn) e
+                              capturas de conferência (capture_*)
+- docs/progresso-do-jogo.md . histórico completo do desenvolvimento
+- version.json .............. versão para o atualizador automático
+
+TESTES (opcional, pela linha de comando)
+Godot --headless --path . tests/test_mega.tscn
+Godot --headless --path . tests/test_gota.tscn
+
+OBSERVAÇÕES
+- Arte gerada com ajuda de IA (pacotes do ChatGPT) e integrada
+  aqui; não desenhar por cima com formas simples.
+- Pendências conhecidas: chefões só em conceito (sem sprites),
+  submetralhadora sem poses fire_*, sem pose dedicada de
+  soco/tiro agachado, plataformas móveis não implementadas.
+- O atualizador automático baixa o .pck de uma Release do
+  GitHub (contasclaude1-hue/ultimo-amanhecer); ver
+  docs/progresso-do-jogo.md para o passo a passo.

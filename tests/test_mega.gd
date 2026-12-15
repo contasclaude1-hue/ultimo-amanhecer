@@ -118,6 +118,7 @@ func _ready() -> void:
 	# --- laser: direcao da mira e encurta no obstaculo ---
 	player.equip_weapon(1)
 	player.aim_override = Vector2(1, 0)
+	Input.action_press("attack")  # laser so mirando de verdade
 	await frames(4)
 	check(player._laser.visible
 		and player.laser_end_global.x > player.global_position.x + 100.0,
@@ -134,6 +135,9 @@ func _ready() -> void:
 	check(player.laser_end_global.x < player.global_position.x + 240.0,
 		"laser encurta no obstaculo (fim %.0f)" % player.laser_end_global.x)
 	wall.queue_free()
+	Input.action_release("attack")
+	player._aim_hold_timer = 0.0
+	player._shoot_anim_timer = 0.0
 	player.equip_weapon(0)
 	await frames(3)
 	check(not player._laser.visible, "laser some desarmada")

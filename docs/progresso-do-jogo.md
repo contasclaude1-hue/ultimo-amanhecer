@@ -754,3 +754,27 @@
 - Pendências ChatGPT: chefões sem sprites, SMG fire_*, soco/tiro
   agachado dedicados, plataformas móveis (não implementadas —
   sem arte/mecânica dedicada nesta entrega).
+
+## Correção gota gigante + laser (15/12/2026 noite)
+- Screenshot do Maycon: gota/respingo gigante flutuando no céu.
+  Era o efeito_ambiente_goteira do hospital: _build_ambient_fx
+  tratava phase==0 (tutorial, cenário de cidade) como hospital,
+  com escala 0,9 em y=420 (meio do céu). Correção: tutorial usa
+  o ambiente da cidade (fogo/folhas/neblina/raio de sol); no
+  hospital a goteira ficou discreta (escala 0,45, base encostada
+  no chão y=640, alpha 0,85).
+- Auditoria de efeitos/drops: folhas 1,4->0,8, poeira 1,4/1,3->0,9
+  encostada no chão, fogo base no chão; brilho de ammo/heal drop
+  estava ~97px acima do item (offset -176) — centrado no item
+  (offset -44, escala 0,5).
+- Laser aparecia desarmada/sem mirar: laser_visible_now agora
+  exige arma equipada E mirando de verdade (clique segurado, pose
+  de mira pós-tiro ou animação de tiro). Nunca desarmada, nunca
+  idle/walk sem mirar, nunca no tutorial antes da pistola.
+- Testes: novo test_gota ALL PASS (tutorial/fase1 sem goteira,
+  hospital 3 goteiras no chão, poeira/folhas <=1.0, brilho
+  centrado, laser oculto desarmada/idle e visível mirando,
+  espuma pequena na superfície); test_mega ALL PASS (laser com
+  clique segurado). Screenshot conferencia-gota-laser.png.
+- Build Windows mega recompilada e ZIP do projeto completo
+  editável gerado (sem .godot/cache).
