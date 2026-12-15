@@ -4,7 +4,7 @@ Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
 atravessa as ruínas de uma cidade pós-apocalíptica.
 
 ## Como jogar
-- **Windows:** baixe o ZIP da Etapa 2 (idle fluido + cano), extraia e dê dois cliques em
+- **Windows:** baixe o ZIP da Etapa 2 (socos e chutes), extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
@@ -14,15 +14,18 @@ atravessa as ruínas de uma cidade pós-apocalíptica.
 - **Espaço / W / ↑** — pular (segurar = pulo alto, soltar = pulo curto)
 - **Shift** — dash
 - **Mouse** — mirar
-- **Clique esquerdo** — ataque básico: golpe de cano de metal (sem custo de mana)
+- **Clique esquerdo** — ataque básico: combo soco → soco → chute (sem custo de mana)
 - **F** — magia: bola de fogo azul mirando com o mouse (gasta mana)
 
 ## O que tem nesta etapa
 - Movimentação precisa estilo Celeste: coyote time, jump buffer, pulo de
   altura variável e dash (Etapa 1).
-- **Ataque básico (clique esquerdo):** golpe de cano de metal improvisado
-  na direção mirada, arco de movimento e clarão de impacto, 10 de dano,
-  cooldown curto, empurrão forte no zumbi e nenhum custo de mana.
+- **Ataque básico (clique esquerdo):** combo de soco → soco → chute com
+  animações desenhadas à mão do corpo inteiro (8 quadros cada, fluidas),
+  clicando em sequência para encadear; socos causam 8 de dano e o chute
+  14 com empurrão forte e leve tremida de tela, sem custo de mana.
+  (O cano de metal desenhado por código foi removido: o braço do golpe
+  não combinava com o corpo.)
 - **Magia (tecla F):** bola de fogo azul animada (chamas tremulantes,
   rastro de fogo, luz pulsante e explosão no impacto) mirando com o mouse,
   ~4 tiros/s, 10 de mana por tiro, mana regenera com o tempo.

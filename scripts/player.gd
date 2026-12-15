@@ -26,10 +26,14 @@ const MANA_REGEN := 14.0
 const SHOOT_COOLDOWN := 0.25
 const PROJECTILE_SPEED := 920.0
 const INVINCIBLE_TIME := 0.8
-# Ataque básico: golpe de cano de metal (clique esquerdo, sem mana).
-const MELEE_DAMAGE := 10
-const MELEE_COOLDOWN := 0.35
-const MELEE_RANGE := 108.0
+# Ataque básico: combo soco -> soco -> chute (clique esquerdo, sem mana).
+# Animação desenhada à mão do corpo inteiro (sem braço desenhado por código).
+const COMBO_DAMAGE := [8, 8, 14]
+const COMBO_KNOCKBACK := [1.1, 1.1, 2.4]
+const COMBO_RANGE := [118.0, 118.0, 138.0]
+const ATTACK_DURATION := 0.44  # 8 quadros a 18fps
+const ATTACK_IMPACT_TIME := 0.20  # quadro do impacto (braço/perna estendidos)
+const COMBO_WINDOW := 0.55  # janela para encadear o próximo golpe
 const MELEE_HEIGHT := 118.0
 
 signal died
@@ -38,12 +42,16 @@ var health := MAX_HEALTH
 var mana := MAX_MANA
 var essence := 0
 var shoot_timer := 0.0
-var melee_timer := 0.0
+var attack_timer := 0.0  # tempo restante do golpe atual
+var attack_elapsed := 0.0
+var combo_index := 0  # 0=soco, 1=soco, 2=chute
+var combo_window_timer := 0.0
+var attack_buffered := false
+var attack_hit_done := true
 var invincible_timer := 0.0
 var dead := false
 
 const ProjectileScript := preload("res://scripts/projectile.gd")
-const MeleeSwingScript := preload("res://scripts/melee_swing.gd")
 
 var coyote_timer := 0.0
 var jump_buffer_timer := 0.0
@@ -79,6 +87,10 @@ func _build_sprite_frames() -> void:
 	frames.set_animation_loop("fall", true)
 	frames.add_frame("fall", load("res://assets/sprites/luna_jump_2.png"))
 	frames.add_frame("fall", load("res://assets/sprites/luna_jump_3.png"))
+	_add_animation(frames, "punch", "punch", 8, 18.0)
+	frames.set_animation_loop("punch", false)
+	_add_animation(frames, "kick", "kick", 8, 18.0)
+	frames.set_animation_loop("kick", false)
 	sprite.sprite_frames = frames
 
 
@@ -109,6 +121,7 @@ func _physics_process(delta: float) -> void:
 
 	# Dash básico (Shift): impulso horizontal curto.
 	if Input.is_action_just_pressed("dash") and dash_cooldown_timer <= 0.0:
+		_cancel_attack()
 		dash_timer = DASH_TIME
 		_squash = -0.22
 		dash_cooldown_timer = DASH_COOLDOWN
@@ -120,7 +133,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		# Movimento horizontal suave.
 		var accel := ACCELERATION if is_on_floor() else AIR_ACCELERATION
-		if direction != 0.0:
+		if attack_timer > 0.0 and is_on_floor():
+			# Durante o golpe ela quase não anda (só o passo do golpe).
+			velocity.x = move_toward(velocity.x, 0.0, DECELERATION * 0.55 * delta)
+		elif direction != 0.0:
 			velocity.x = move_toward(velocity.x, direction * SPEED, accel * delta)
 		else:
 			velocity.x = move_toward(velocity.x, 0.0, DECELERATION * delta)
@@ -132,6 +148,7 @@ func _physics_process(delta: float) -> void:
 
 		# Pulo com coyote + buffer.
 		if jump_buffer_timer > 0.0 and coyote_timer > 0.0:
+			_cancel_attack()
 			velocity.y = JUMP_VELOCITY
 			_squash = -0.18
 			jump_buffer_timer = 0.0
@@ -144,14 +161,28 @@ func _physics_process(delta: float) -> void:
 	# Etapa 2: mana regenera, timers de tiro/invencibilidade.
 	mana = minf(mana + MANA_REGEN * delta, MAX_MANA)
 	shoot_timer -= delta
-	melee_timer -= delta
+	combo_window_timer -= delta
+	if combo_window_timer <= 0.0 and attack_timer <= 0.0:
+		combo_index = 0
+	if attack_timer > 0.0:
+		attack_timer -= delta
+		attack_elapsed += delta
+		if not attack_hit_done and attack_elapsed >= ATTACK_IMPACT_TIME:
+			attack_hit_done = true
+			_apply_melee_hit()
+		if attack_timer <= 0.0 and attack_buffered:
+			attack_buffered = false
+			_start_attack()
 	if invincible_timer > 0.0:
 		invincible_timer -= delta
 		sprite.modulate.a = 0.45 if int(invincible_timer * 14.0) % 2 == 0 else 1.0
 		if invincible_timer <= 0.0:
 			sprite.modulate = Color.WHITE
-	if not dead and Input.is_action_pressed("attack") and melee_timer <= 0.0:
-		_melee_attack()
+	if not dead and Input.is_action_just_pressed("attack"):
+		if attack_timer > 0.0:
+			attack_buffered = true  # encadeia o próximo golpe do combo
+		else:
+			_start_attack()
 	if not dead and Input.is_action_pressed("shoot") and shoot_timer <= 0.0 and mana >= MANA_COST:
 		_shoot()
 
@@ -166,6 +197,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_animation(direction: float) -> void:
+	if attack_timer > 0.0:
+		return  # animação do golpe manda até terminar
 	var target := "idle"
 	if not is_on_floor():
 		target = "jump" if velocity.y < 0.0 else "fall"
@@ -193,33 +226,80 @@ func _shoot() -> void:
 	projectile.launch(direction, PROJECTILE_SPEED)
 
 
-func _melee_attack() -> void:
-	# Golpe de cano na direção mirada (mouse) ou que a Luna está virada.
-	melee_timer = MELEE_COOLDOWN
+func _start_attack() -> void:
+	# Combo soco -> soco -> chute; fora da janela, volta ao primeiro soco.
+	if combo_window_timer <= 0.0:
+		combo_index = 0
 	var aim_x := get_global_mouse_position().x - global_position.x
 	if absf(aim_x) > 12.0:
 		facing = 1 if aim_x > 0.0 else -1
 		sprite.flip_h = facing < 0
-	_squash = -0.10
+	attack_timer = ATTACK_DURATION
+	attack_elapsed = 0.0
+	attack_hit_done = false
+	combo_window_timer = ATTACK_DURATION + COMBO_WINDOW
+	_squash = -0.08
 	if is_on_floor():
-		velocity.x += float(facing) * 90.0
+		velocity.x += float(facing) * (150.0 if combo_index < 2 else 190.0)
+	sprite.play("kick" if combo_index == 2 else "punch")
+	combo_index = (combo_index + 1) % 3
+
+
+func _cancel_attack() -> void:
+	attack_timer = 0.0
+	attack_buffered = false
+	combo_index = 0
+	combo_window_timer = 0.0
+
+
+func _apply_melee_hit() -> void:
 	# Área na frente da Luna cobrindo a altura do corpo do zumbi
-	# (cabeça inclusa): acerta quem estiver ao alcance do cano.
-	var hit_offset := Vector2.ZERO
+	# (cabeça inclusa). O golpe aplicado é o anterior ao avanço do combo.
+	var idx := (combo_index + 2) % 3
+	var reach: float = COMBO_RANGE[idx]
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(enemy) or enemy.get("dead"):
 			continue
 		var rel: Vector2 = enemy.global_position - global_position
-		if rel.x * float(facing) >= -14.0 and rel.x * float(facing) <= MELEE_RANGE \
+		if rel.x * float(facing) >= -14.0 and rel.x * float(facing) <= reach \
 				and absf(rel.y) <= MELEE_HEIGHT:
-			enemy.take_damage(MELEE_DAMAGE, Vector2(float(facing) * 1.7, -0.25))
-			hit_offset = Vector2(rel.x * float(facing), rel.y - 88.0)
-	var swing := Node2D.new()
-	swing.set_script(MeleeSwingScript)
-	swing.position = Vector2(float(facing) * 16.0, -92.0)
-	swing.z_index = 5
-	add_child(swing)
-	swing.setup(facing, hit_offset)
+			enemy.take_damage(COMBO_DAMAGE[idx],
+				Vector2(float(facing) * COMBO_KNOCKBACK[idx], -0.25 if idx < 2 else -0.55))
+			_spawn_impact(enemy.global_position + Vector2(0, -92))
+			if idx == 2:
+				_screen_shake()
+
+
+func _spawn_impact(at: Vector2) -> void:
+	var p := CPUParticles2D.new()
+	p.global_position = at
+	p.z_index = 6
+	p.amount = 14
+	p.lifetime = 0.32
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.direction = Vector2(float(facing), -0.3)
+	p.spread = 55.0
+	p.initial_velocity_min = 90.0
+	p.initial_velocity_max = 240.0
+	p.gravity = Vector2(0, 420)
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = 4.5
+	p.color = Color(1.0, 0.92, 0.65)
+	get_parent().add_child(p)
+	p.emitting = true
+	get_tree().create_timer(0.6).timeout.connect(p.queue_free)
+
+
+func _screen_shake() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var tween := create_tween()
+	for i in 4:
+		tween.tween_property(cam, "offset",
+			Vector2(randf_range(-5, 5), randf_range(-4, 4)), 0.03)
+	tween.tween_property(cam, "offset", Vector2.ZERO, 0.05)
 
 
 func take_damage(amount: int, from_position: Vector2) -> void:
@@ -249,6 +329,7 @@ func respawn(at_position: Vector2) -> void:
 	mana = MAX_MANA
 	invincible_timer = 1.0
 	dead = false
+	_cancel_attack()
 	sprite.modulate = Color.WHITE
 
 
