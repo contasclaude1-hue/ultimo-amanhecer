@@ -625,3 +625,96 @@
 - PNGs/áudios novos pendentes de upload web no GitHub: 17 PNG da
   Fase 2 (assets/mundo/fase2/) + 665 áudios (assets/audio/**),
   além dos pendentes anteriores do Pacote Mundo.
+
+## Rework fases + tutorial + atualizador automático — 15/12/2026 (v0.2.0-rework)
+- Pedido do Maycon: "precisa fazer rework completo nas fases,
+  tutorial no inicio ensinando a jogar detalhadamente - muito
+  texto no jogo - organizar bem o cenario". Depois: sem vídeo,
+  entrega é a build Windows; e atualizador automático via GitHub
+  para nunca mais baixar ZIP na mão.
+- Auditoria visual primeiro (tests/capture_auditoria.tscn, Xvfb,
+  F1 x300/900/1400/2000/2600/3150 e F2 x300..4400; folha
+  auditoria-rework-antes.png no goal): faixa escura de subsolo
+  (~1/3 da tela, costuras vermelhas), fileira de placas de nome
+  dos baús sobrepostas, placas desenhadas 154x134 ilegíveis
+  encavaladas, decoração flutuando (offsets chutados), plataformas
+  sem apoio com laje 6px acima da colisão, chão com emendas/
+  sobreposição, parallax da frente alpha 0,75, placas de área F2
+  grandes, nome+prompt de checkpoint/loja empilhados, zumbis
+  colados em baús/loja, splash sem fundo. Detalhe e correções em
+  docs/auditoria-rework-fases.md; conferência depois em
+  auditoria-rework-depois.png (menu/tutorial/F1/F2).
+- Reorganização (código/montagem, sem arte nova, física/dano/
+  comandos/números preservados): subsolo = terra escura em grade
+  512px; placa+nome do baú só <=300px (ícone pequeno permanente,
+  prompt [E] acima); placas desenhadas fora das Fases 1/2;
+  decoração/obstáculos/checkpoint/loja/baús/portão ancorados pela
+  área pintada real (used_rect, base no chão); laje com topo na
+  colisão + suportes escuros nas pontas (fora dos fossos); chão
+  em grade exata com region_rect (tampas+centros sem sobrepor);
+  frente alpha 0,40 e camada decoracao 0,85; placas de área F2
+  0,62; zumbis F1 afastados (corredor 1680, rastejante 1960,
+  cuspidor 2180, explosivo 2440, blindado 2680, tanque 2960,
+  mutante 3180) e F2 (corredor 3500, mutante 4320), mesmos
+  tipos/quantidades (9/12); decoração da plataforma da quarentena
+  removida; splash com painel; textos menu/HUD/loja/morte/vitória
+  revisados pt-BR.
+- Tutorial guiado (fase 0, ~7160px, arte da Fase 1): painel
+  grande no HUD (700x236, título+texto detalhado+progresso),
+  19 lições na ordem objetivo/contexto, andar/correr, pulo
+  baixo/alto, dash, agachar, escada, nadar, combo soco/soco/
+  chute, bloquear/parry, abrir baú (essência), pegar arma
+  (pistola), mirar/atirar, recarregar, trocar 1/2+roda, munição/
+  drops, vida/cura/essência (bandagem), checkpoint, loja,
+  objetivo/vitória (portão). Ação cumprida avança o passo e o
+  prompt troca; passar bem do trecho também avança (nunca trava);
+  3 zumbis comuns de treino só a partir do combate; vitória só
+  na saída. Menu: Jogar=tutorial->botão "Começar a Fase 1";
+  Selecionar fase (Tutorial/Fase 1/Fase 2); Pular tutorial no
+  menu e no Esc dentro do tutorial.
+- Atualizador automático: scripts/version.gd (VERSION
+  0.2.0-rework + URL), scripts/updater.gd, autoload
+  scripts/boot_update.gd (aplica user://update/update.pck antes
+  da cena, rollback p/ .bak se inválido) e version.json na raiz
+  do repo. Menu mostra a versão e status discreto; ao abrir,
+  consulta raw.githubusercontent.com/.../main/version.json
+  (timeout 10s, assíncrono); versão maior + pck_url HTTPS de host
+  permitido (raw/github/objects) -> prompt pt-BR "Atualização
+  disponível (vX) — Baixar agora / Depois" com notas e barra de
+  progresso; download p/ .part, valida tamanho e SHA-256 (se
+  presentes), backup do anterior, troca p/ update.pck, grava
+  installed_version.txt e reinicia (OS.create_instance); nunca
+  apaga save/config. Offline/erro/JSON inválido: aviso discreto,
+  jogo normal (provado no sandbox: TLS bloqueado e o jogo rodou).
+  CANAL REAL: version.json publicado via push de textos com a
+  mesma versão e pck_url vazio (não pede atualização à toa);
+  binário .pck NÃO vai por push-files — primeira atualização
+  real exige subir o .pck como asset de Release no GitHub
+  (browser logado) e preencher pck_url/pck_size/pck_sha256 no
+  version.json. Passo a passo futuro: bump em version.gd ->
+  exportar .pck (--export-pack "Windows Desktop" update.pck) ->
+  sha256sum -> Release com o asset -> atualizar version.json ->
+  push. Limitações: .pck completo é grande (~170-230MB, baixa
+  inteiro; sem delta), troca de .exe não é feita (só override de
+  recursos — mudança de engine/template exige ZIP novo),
+  SmartScreen continua no primeiro ZIP, redirect do GitHub p/
+  objects.githubusercontent.com já permitido.
+- Testes headless: importação OK; cena principal 300 frames exit
+  0; novo test_tutorial ALL PASS (42 checks: menu/versão, 19
+  lições executadas uma a uma, saída vence, F1/F2 baús sobre
+  superfícies/sem placas/placa oculta de longe/9 e 12 zumbis);
+  novo test_updater ALL PASS (servidor local TCP simulado:
+  detecta 9.9.9-test, baixa .pck de teste, valida hash/tamanho,
+  load_resource_pack aplica e marcador aparece; mesma versão sem
+  prompt; JSON inválido e sem rede = falha discreta; hash errado
+  não aplica e descarta parcial); regressões test_armas,
+  test_zumbis, test_combo, test_rework, test_mundo, test_direcao,
+  test_fase2 e test_audio ALL PASS.
+- Build somente Windows: ultimo-amanhecer-rework-fases-windows.zip
+  (172.416.268 bytes, unzip -t OK, exe 231.021.168 bytes PE32+
+  x86-64 + LEIA-ME com tutorial/pular/comandos/atualizador/o que
+  testar). Entrega ao Maycon: a build (sem vídeo, a pedido dele).
+- Lista curta p/ ChatGPT (arte faltante real): suportes/pilares
+  próprios de plataforma; tiles de subsolo/terra; placas de
+  tutorial com texto grande na arte; SMG sem fire_*; preços da
+  loja e chefões só em conceito (pendências antigas).

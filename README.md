@@ -1,4 +1,40 @@
-# O Último Amanhecer — Fase 1 Cidade destruída + Fase 2 Hospital abandonado
+# O Último Amanhecer — Tutorial + Fase 1 Cidade destruída + Fase 2 Hospital abandonado
+
+> **15/12/2026 (rework fases + tutorial + atualizador, v0.2.0-rework):**
+> Pedido do Maycon ("rework completo nas fases, tutorial no inicio
+> ensinando a jogar detalhadamente, muito texto, organizar bem o
+> cenario"). **Auditoria visual primeiro** (screenshots por trecho,
+> `docs/auditoria-rework-fases.md`): faixa escura de subsolo com
+> costuras, fileira de placas de baú, placas desenhadas ilegíveis,
+> decoração flutuando, plataformas sem apoio e laje acima da
+> colisão, chão com emendas, parallax da frente forte, placas de
+> área grandes, zumbis colados em baús/loja. **Correções:**
+> subsolo vira terra em grade, nome/placa do baú só perto
+> (<=300px), placas desenhadas fora das fases, decoração/
+> obstáculos/checkpoint/loja/baús ancorados pela área pintada
+> real, laje alinhada à colisão + suportes, chão em grade exata
+> com recorte, frente alpha 0,40, placas de área discretas,
+> zumbis afastados (mesmos tipos/quantidades), splash com painel.
+> **Tutorial guiado (fase 0):** 19 lições, uma por trecho, painel
+> grande de texto pt-BR (objetivo, andar/correr, pulo, dash,
+> agachar, escada, nadar, combo, bloqueio/parry, baú, arma,
+> mirar/atirar, recarga, trocar, munição/drops, vida/cura/
+> essência, checkpoint, loja, vitória); ação cumprida avança;
+> primeiro zumbi só no combate. Menu: **Jogar = tutorial ->
+> Fase 1**, Selecionar fase (Tutorial/Fase 1/Fase 2), **Pular
+> tutorial** (menu e Esc na pausa). **Atualizador automático:**
+> versão visível no menu, consulta `version.json` na main do
+> GitHub ao abrir o menu, prompt "Atualização disponível —
+> Baixar agora / Depois", barra de progresso, valida tamanho/
+> SHA-256, backup+rollback, aplica `.pck` via
+> `load_resource_pack` no boot e reinicia; offline abre normal
+> com aviso discreto. Canal: version.json via push de textos;
+> `.pck` como asset de Release (ainda não publicado — ver
+> progresso). Testes: novo test_tutorial (42 checks) e
+> test_updater (servidor local simulado) ALL PASS; regressões
+> test_armas/zumbis/combo/rework/mundo/direcao/fase2/audio
+> ALL PASS; importação e cena principal 300 frames OK.
+> Build Windows: ultimo-amanhecer-rework-fases-windows.zip.
 
 > **15/12/2026 (mapa 2 + HUD organizado):** **Fase 2 — Hospital
 > abandonado** jogável, montada do layout/arte do Pacote Mundo

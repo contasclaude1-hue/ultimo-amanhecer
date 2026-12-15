@@ -11,6 +11,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [autoload]
 
+BootUpdate="*res://scripts/boot_update.gd"
 Audio="*res://scripts/audio.gd"
 
 [display]

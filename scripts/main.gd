@@ -1,6 +1,9 @@
 extends Node2D
-## O Último Amanhecer — Fase 1 Cidade destruída e Fase 2 Hospital
-## abandonado (15/12/2026). As duas fases usam a mesma arquitetura:
+## O Último Amanhecer — Tutorial guiado (fase 0) + Fase 1 Cidade
+## destruída e Fase 2 Hospital abandonado (rework 15/12/2026).
+## Menu: Jogar = tutorial -> Fase 1; Selecionar fase (Tutorial/
+## Fase 1/Fase 2); Pular tutorial = Fase 1 direto. As fases usam
+## a mesma arquitetura:
 ## os dados de cada fase (geometria do layout JSON do Pacote Mundo,
 ## parallax em 5 camadas, baús, zumbis, checkpoint, loja, placas)
 ## ficam em _setup_phase(); física, dano, comandos e números são os
@@ -18,6 +21,7 @@ const AMMO_CHEST_POS := [Vector2(1700, 640), Vector2(2700, 640)]
 const CHECKPOINT_POS := Vector2(1250, 640)
 const SHOP_POS := Vector2(1850, 640)
 const WeaponData := preload("res://scripts/weapon_data.gd")
+const GameVersion := preload("res://scripts/version.gd")
 const FONT := preload(
 	"res://assets/mundo/interface/fontes/DejaVuSans-Bold.ttf")
 # Baús de arma da Fase 1 na ordem de desbloqueio do pacote.
@@ -30,9 +34,9 @@ const SIGNS := [
 	["recarga", 1780], ["cura", 2200],
 ]
 const ZOMBIE_SPAWNS := [
-	["comum", 950], ["comum_enfermeira", 1180], ["corredor", 1620],
-	["rastejante", 1880], ["cuspidor", 2140], ["explosivo", 2400],
-	["blindado", 2640], ["tanque", 2900], ["mutante_especial", 3140],
+	["comum", 950], ["comum_enfermeira", 1180], ["corredor", 1680],
+	["rastejante", 1960], ["cuspidor", 2180], ["explosivo", 2440],
+	["blindado", 2680], ["tanque", 2960], ["mutante_especial", 3180],
 ]
 const SPAWN_POINT := Vector2(180, 620)
 
@@ -43,7 +47,7 @@ static var auto_start := false
 # Menu principal só quando a fase é a cena raiz (jogo de verdade) ou
 # quando o roteiro de vídeo pede; testes instanciam direto no jogo.
 var start_with_menu := true
-var phase := 0  # 0 = usar selected_phase; testes podem forçar 1/2
+var phase := -1  # -1 = usar selected_phase; 0 tutorial, 1/2 fases
 var menu_open := false
 var pause_open := false
 var shop_open := false
@@ -77,15 +81,16 @@ var world_right := 3440.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus respondem na pausa
-	if phase == 0:
+	if phase < 0:
 		phase = selected_phase
 	_setup_phase()
 	_build_parallax()
 	_build_level()
 	_ready_etapa2()
 	_build_overlays()
-	Audio.start_ambience(phase)
-	Audio.start_phase_music(phase)
+	var audio_phase := 1 if phase == 0 else phase
+	Audio.start_ambience(audio_phase)
+	Audio.start_phase_music(audio_phase)
 	if auto_start and get_tree().current_scene == self:
 		auto_start = false
 		_show_phase_splash()
@@ -98,7 +103,9 @@ func _ready() -> void:
 
 
 func _setup_phase() -> void:
-	if phase == 2:
+	if phase == 0:
+		_setup_tutorial()
+	elif phase == 2:
 		_setup_phase2()
 	else:
 		phase = 1
@@ -135,9 +142,9 @@ func _setup_phase1() -> void:
 	for pos in AMMO_CHEST_POS:
 		chest_defs.append(["ammo", 0, pos,
 			"[E] abrir o baú de munição"])
+	# Rework: placas desenhadas fora das fases (ilegíveis e
+	# redundantes); quem ensina é o tutorial guiado.
 	sign_defs = []
-	for entry in SIGNS:
-		sign_defs.append([entry[0], Vector2(entry[1], 640)])
 	area_signs = []
 	decor_defs = [
 		["fase1/tile_01_cidade_decoracao_01", 300, 0.85, 640],
@@ -150,6 +157,297 @@ func _setup_phase1() -> void:
 	zombie_defs = []
 	for entry in ZOMBIE_SPAWNS:
 		zombie_defs.append([entry[0], entry[1], 640])
+
+
+# ---------- tutorial guiado (fase 0) ----------
+# Um ensinamento por trecho, painel grande de texto pt-BR no HUD,
+# ação cumprida avança o passo (prompt some/troca). Primeiro zumbi
+# só depois do movimento básico. Pular: menu ou Esc -> Pular
+# tutorial. Chegar à saída conclui mesmo pulando passos.
+const TUTORIAL_STEPS := [
+	["objetivo", 260, "Bem-vinda ao tutorial!",
+		"Você é a Luna, a mensageira da cura. O sangue dela carrega\n"
+		+ "a cura que pode salvar os sobreviventes — atravesse as\n"
+		+ "ruínas, derrote os zumbis e leve a cura ao laboratório.\n"
+		+ "Este caminho ensina tudo, um passo de cada vez."],
+	["mover", 700, "Andar e correr",
+		"Segure Ctrl + A ou D para ANDAR devagar (preciso, para\n"
+		+ "lugares apertados). Solte o Ctrl e segure só A ou D\n"
+		+ "para CORRER. As setas ← e → também funcionam.\n"
+		+ "Faça os dois: ande um pouco, depois corra."],
+	["pulo", 1120, "Pular (baixo e alto)",
+		"Aperte Espaço (ou W / ↑) para pular. Toque rápido =\n"
+		+ "pulo BAIXO. Segure o botão = pulo ALTO. Você pode\n"
+		+ "pular um instante depois de sair da beirada (coyote\n"
+		+ "time). Pule duas vezes: uma baixo, uma alto."],
+	["dash", 1540, "Dash (impulso rápido)",
+		"Aperte Shift enquanto corre para dar um DASH: um\n"
+		+ "impulso rápido para frente, ótimo para fugir de um\n"
+		+ "zumbi ou atravessar um trecho perigoso.\n"
+		+ "Corra para a direita e aperte Shift."],
+	["agachar", 1920, "Agachar",
+		"Segure S (ou ↓) para AGACHAR: a Luna fica menor e\n"
+		+ "passa por lugares baixos. Agachada, A e D fazem ela\n"
+		+ "andar devagar sem levantar.\n"
+		+ "Agache e ande um pouco para a direita."],
+	["escada", 2280, "Escadas",
+		"Perto de uma escada, aperte W para SUBIR e S para\n"
+		+ "DESCER. Na escada você não cai. Espaço pula para\n"
+		+ "sair dela. Suba esta escada até a plataforma."],
+	["agua", 2570, "Nadar",
+		"Na água a Luna nada: A e D nadam para os lados,\n"
+		+ "W sobe, S mergulha. Perto da superfície, Espaço\n"
+		+ "faz ela sair pulando. Atravesse esta piscina\n"
+		+ "nadando e saia do outro lado."],
+	["combo", 2920, "Lutar sem arma: soco, soco, chute",
+		"Desarmada, o CLIQUE ESQUERDO do mouse ataca:\n"
+		+ "1º clique soco, 2º clique soco, 3º clique CHUTE\n"
+		+ "(mais forte e empurra o zumbi). A tecla F faz o\n"
+		+ "mesmo combo. Acerte o zumbi à frente 3 vezes."],
+	["bloqueio", 3340, "Bloquear e aparar (parry)",
+		"Segure o BOTÃO DIREITO do mouse para BLOQUEAR:\n"
+		+ "o dano cai 70%, mas você anda devagar. Se apertar\n"
+		+ "o botão direito NO INSTANTE do golpe do zumbi,\n"
+		+ "você APARA (parry): dano zero e ele fica atordoado.\n"
+		+ "Segure o bloqueio por um instante para treinar."],
+	["bau", 3760, "Abrir baús com E",
+		"Baús guardam essência, armas e munição. Chegue\n"
+		+ "perto e aperte E para abrir (cada baú abre uma\n"
+		+ "vez). O ícone sobre o baú mostra o que há dentro.\n"
+		+ "Abra o baú de essência à frente."],
+	["arma", 4140, "Pegar sua primeira arma",
+		"Armas ficam em baús de arma e são desbloqueadas\n"
+		+ "para sempre. Ao abrir, a arma já vem equipada.\n"
+		+ "São 7 armas no jogo, cada uma no seu baú.\n"
+		+ "Abra o baú e pegue a pistola."],
+	["atirar", 4520, "Mirar e atirar",
+		"Com uma arma, o MOUSE mira (a Luna aponta para\n"
+		+ "onde o mouse está, inclusive para cima e para\n"
+		+ "baixo) e o CLIQUE ESQUERDO atira. Armas\n"
+		+ "automáticas atiram segurando o clique.\n"
+		+ "Mire no zumbi à frente e atire."],
+	["recarga", 4920, "Recarregar com R",
+		"Cada arma tem um pente (balas prontas) e uma\n"
+		+ "reserva. Aperte R para RECARREGAR o pente usando\n"
+		+ "a reserva. Recarregar leva um tempo: faça isso\n"
+		+ "longe dos zumbis! Aperte R agora."],
+	["trocar", 5260, "Trocar de arma (1-8 e roda do mouse)",
+		"Tecla 1 = desarmada (soco/chute). Teclas 2 a 8 =\n"
+		+ "armas desbloqueadas, na ordem em que achou.\n"
+		+ "A RODA do mouse também troca de arma.\n"
+		+ "Aperte 1 e depois 2 para voltar à pistola."],
+	["municao", 5600, "Munição e itens que os zumbis soltam",
+		"Baús de munição enchem a reserva da arma atual.\n"
+		+ "Zumbis mortos soltam essência e, muitas vezes,\n"
+		+ "caixas de munição: passe por cima para coletar\n"
+		+ "(somem depois de um tempo). Abra o baú de munição."],
+	["cura", 5940, "Vida, cura e essência",
+		"A barra vermelha (canto superior esquerdo) é sua\n"
+		+ "VIDA. Bandagens (+25) e kits médicos (+50) caem\n"
+		+ "de zumbis raros: passe por cima para se curar.\n"
+		+ "A ESSÊNCIA (verde) é a moeda da cura: colete\n"
+		+ "toda que puder. Pegue a bandagem à frente."],
+	["checkpoint", 6320, "Checkpoint: onde você renasce",
+		"O acampamento é o CHECKPOINT. Aperte E perto\n"
+		+ "dele para ativar: se a Luna cair, ela renasce\n"
+		+ "aqui, e não no começo da fase. Ative este."],
+	["loja", 6680, "Laboratório portátil (loja)",
+		"A bancada é o LABORATÓRIO PORTÁTIL, a loja do\n"
+		+ "jogo. Aperte E para abrir. Por enquanto ela está\n"
+		+ "em breve (sem preços); as armas seguem nos baús.\n"
+		+ "Abra a loja e feche com Esc ou Voltar."],
+	["vitoria", 7060, "Objetivo e vitória",
+		"Para vencer uma fase: derrote TODOS os zumbis\n"
+		+ "dela ou chegue à SAÍDA (quando houver). Se cair,\n"
+		+ "você renasce no checkpoint. Esc pausa o jogo.\n"
+		+ "Atravesse o portão à frente e conclua o tutorial!"],
+]
+
+var tutorial_step := 0
+var _tut_flags := {}
+var _tut_panel: TextureRect
+var _tut_title: Label
+var _tut_body: Label
+var _tut_progress: Label
+var _tut_heal: Node2D
+
+
+func _setup_tutorial() -> void:
+	phase_title = "Tutorial — Aprenda a jogar"
+	phase_subtitle = "Um passo de cada vez, sem pressa."
+	asset_dir = "fase1"
+	tile_prefix = "tile_01_cidade"
+	cenario_prefix = "cenario_01_cidade"
+	grounds = [Rect2(-200, 640, 2700, 120),
+		Rect2(2640, 640, 5000, 120)]
+	platforms = [Rect2(1060, 520, 240, 28),
+		Rect2(2140, 520, 260, 28)]
+	walls = [Rect2(-240, 0, 40, 760), Rect2(7600, 0, 40, 760)]
+	pit_floors = [Rect2(2500, 860, 140, 44)]
+	ladder_rects = [Rect2(2300, 520, 48, 120)]
+	water_rects = [Rect2(2505, 652, 130, 208)]
+	spawn_point = Vector2(180, 620)
+	checkpoint_pos = Vector2(6320, 640)
+	shop_pos = Vector2(6680, 640)
+	exit_x = 7160.0
+	world_left = -240.0
+	world_right = 7640.0
+	chest_defs = [
+		["essence", 0, Vector2(3760, 640), "[E] abrir o baú"],
+		["weapon", 1, Vector2(4140, 640), "[E] abrir o baú de arma"],
+		["ammo", 0, Vector2(5600, 640), "[E] abrir o baú de munição"],
+	]
+	sign_defs = [
+		["movimento", Vector2(620, 640)],
+		["pulo", Vector2(1040, 640)],
+		["ataque", Vector2(2840, 640)],
+		["interagir", Vector2(3680, 640)],
+		["mira", Vector2(4440, 640)],
+		["recarga", Vector2(4840, 640)],
+		["cura", Vector2(5860, 640)],
+	]
+	area_signs = []
+	for entry in TUTORIAL_STEPS:
+		area_signs.append([entry[2].split(":")[0].split("(")[0].strip_edges(),
+			Vector2(entry[1], 452)])
+	decor_defs = [
+		["fase1/tile_01_cidade_decoracao_03", 900, 0.8, 640],
+		["fase1/tile_01_cidade_decoracao_02", 3600, 0.85, 640],
+		["fase1/tile_01_cidade_decoracao_04", 6100, 0.85, 640],
+	]
+	# Zumbis controlados: só depois do movimento básico, um por
+	# lição de combate (combo, bloqueio, tiro).
+	zombie_defs = [["comum", 3040, 640], ["comum", 3460, 640],
+		["comum", 4680, 640]]
+
+
+func _build_tutorial_panel(hud: CanvasLayer) -> void:
+	if phase != 0:
+		return
+	_tut_panel = _hud_tex(hud,
+		"res://assets/mundo/interface/elementos/ui_hud_painel.png",
+		Vector2(24, 424), Vector2(700, 236))
+	_tut_panel.modulate.a = 0.94
+	_tut_title = _hud_label(hud, Vector2(52, 440), 27,
+		Color(1.0, 0.9, 0.55))
+	_tut_body = _hud_label(hud, Vector2(52, 482), 19,
+		Color(1, 0.97, 0.9))
+	_tut_progress = _hud_label(hud, Vector2(52, 624), 15,
+		Color(0.75, 1.0, 0.85))
+	# Bandagem da lição de cura (não some com o tempo).
+	_tut_heal = Node2D.new()
+	_tut_heal.set_script(load("res://scripts/heal_drop.gd"))
+	_tut_heal.amount = 25
+	_tut_heal.lifetime = 99999.0
+	_tut_heal.global_position = Vector2(6020, 594)
+	add_child(_tut_heal)
+	_tutorial_show_step()
+
+
+func _tutorial_show_step() -> void:
+	if _tut_title == null:
+		return
+	if tutorial_step >= TUTORIAL_STEPS.size():
+		_tut_title.text = "Tutorial concluído!"
+		_tut_body.text = "Você aprendeu tudo. Boa sorte, mensageira!"
+		_tut_progress.text = ""
+		return
+	var entry: Array = TUTORIAL_STEPS[tutorial_step]
+	_tut_title.text = entry[2]
+	_tut_body.text = entry[3]
+	_tut_progress.text = "Passo %d de %d  •  faça a ação para avançar" \
+		% [tutorial_step + 1, TUTORIAL_STEPS.size()] \
+		+ "  •  Esc: pausa / pular tutorial"
+
+
+func _tutorial_advance() -> void:
+	tutorial_step += 1
+	_tut_flags.clear()
+	if tutorial_step < TUTORIAL_STEPS.size():
+		show_toast("Muito bem! Próximo passo...")
+	_tutorial_show_step()
+
+
+func _tutorial_update(delta: float) -> void:
+	if phase != 0 or tutorial_step >= TUTORIAL_STEPS.size() \
+			or not is_instance_valid(player) or get_tree().paused:
+		return
+	var entry: Array = TUTORIAL_STEPS[tutorial_step]
+	var id: String = entry[0]
+	var x: float = player.global_position.x
+	var done := false
+	match id:
+		"objetivo":
+			done = x > 500.0
+		"mover":
+			if Input.is_action_pressed("walk") and \
+					absf(player.velocity.x) > 30.0:
+				_tut_flags["andou"] = true
+			if not Input.is_action_pressed("walk") and \
+					absf(player.velocity.x) > 220.0:
+				_tut_flags["correu"] = true
+			done = _tut_flags.has("andou") and _tut_flags.has("correu")
+		"pulo":
+			if player.velocity.y < -350.0 and not _tut_flags.has("no_ar"):
+				_tut_flags["no_ar"] = true
+				_tut_flags["pulos"] = int(_tut_flags.get("pulos", 0)) + 1
+			if player.is_on_floor():
+				_tut_flags.erase("no_ar")
+			done = int(_tut_flags.get("pulos", 0)) >= 2
+		"dash":
+			done = player.dash_timer > 0.0
+		"agachar":
+			if player.crouching and absf(player.velocity.x) > 20.0:
+				_tut_flags["t"] = float(_tut_flags.get("t", 0.0)) + delta
+			done = float(_tut_flags.get("t", 0.0)) > 0.7
+		"escada":
+			done = player.climbing and player.global_position.y < 565.0
+		"agua":
+			if player.in_water:
+				_tut_flags["nadou"] = true
+			done = _tut_flags.has("nadou") and not player.in_water \
+				and x > 2640.0
+		"combo":
+			if player.attack_timer > 0.0 and not _tut_flags.has("atk"):
+				_tut_flags["atk"] = true
+				_tut_flags["hits"] = int(_tut_flags.get("hits", 0)) + 1
+			if player.attack_timer <= 0.0:
+				_tut_flags.erase("atk")
+			done = int(_tut_flags.get("hits", 0)) >= 3
+		"bloqueio":
+			if player.blocking:
+				_tut_flags["t"] = float(_tut_flags.get("t", 0.0)) + delta
+			done = float(_tut_flags.get("t", 0.0)) > 0.9
+		"bau":
+			done = chests.size() > 0 and chests[0].opened
+		"arma":
+			done = player.current_weapon == 1
+		"atirar":
+			done = player.mags[1] < 12
+		"recarga":
+			done = player.reload_timer > 0.0 or player.mags[1] >= 12
+		"trocar":
+			if player.current_weapon == 0:
+				_tut_flags["desarmou"] = true
+			done = _tut_flags.has("desarmou") \
+				and player.current_weapon == 1
+		"municao":
+			done = chests.size() > 2 and chests[2].opened
+		"cura":
+			done = not is_instance_valid(_tut_heal)
+		"checkpoint":
+			done = checkpoint_active
+		"loja":
+			if shop_open:
+				_tut_flags["abriu"] = true
+			done = _tut_flags.has("abriu") and not shop_open
+		"vitoria":
+			done = victory_shown
+	# Nunca trava: quem passou bem do trecho avança mesmo assim.
+	if not done and id != "vitoria" and x > float(entry[1]) + 560.0:
+		done = true
+	if done:
+		_tutorial_advance()
 
 
 func _setup_phase2() -> void:
@@ -197,12 +495,7 @@ func _setup_phase2() -> void:
 		["weapon", 7, Vector2(4050, 640), "[E] abrir o baú de arma"],
 		["ammo", 0, Vector2(4180, 640), "[E] abrir o baú de munição"],
 	]
-	sign_defs = [
-		["movimento", Vector2(250, 640)],
-		["interagir", Vector2(560, 640)],
-		["mira", Vector2(760, 640)],
-		["cura", Vector2(3300, 640)],
-	]
+	sign_defs = []  # rework: tutorial ensina; sem placas na fase
 	area_signs = [
 		["Recepção", Vector2(150, 452)],
 		["Arquivo secreto", Vector2(1020, 122)],
@@ -220,7 +513,6 @@ func _setup_phase2() -> void:
 		["fase2/tile_02_hospital_decoracao_02", 2870, 0.85, 640],
 		["fase2/tile_02_hospital_decoracao_03", 3350, 0.85, 640],
 		["fase2/tile_02_hospital_decoracao_01", 4140, 0.85, 640],
-		["fase2/tile_02_hospital_decoracao_02", 2320, 0.7, 280],
 	]
 	# 12 zumbis, os 9 tipos, distribuídos pelos corredores.
 	zombie_defs = [
@@ -228,8 +520,8 @@ func _setup_phase2() -> void:
 		["comum", 1250, 640], ["corredor", 1750, 640],
 		["rastejante", 1980, 640], ["comum_enfermeira", 2250, 640],
 		["cuspidor", 2620, 640], ["explosivo", 2900, 640],
-		["blindado", 3250, 640], ["corredor", 3550, 640],
-		["tanque", 3850, 640], ["mutante_especial", 4250, 640],
+		["blindado", 3250, 640], ["corredor", 3500, 640],
+		["tanque", 3850, 640], ["mutante_especial", 4320, 640],
 	]
 
 
@@ -259,8 +551,8 @@ func _build_parallax() -> void:
 		["ceu", Vector2(0.04, 0.10), -100, -30.0, 1.0],
 		["distante", Vector2(0.25, 0.40), -80, -170.0, 1.0],
 		["medio", Vector2(0.55, 0.40), -60, -170.0, 1.0],
-		["decoracao", Vector2(0.78, 0.40), -25, -170.0, 0.95],
-		["frente", Vector2(1.08, 0.40), 6, -170.0, 0.75],
+		["decoracao", Vector2(0.78, 0.40), -25, -170.0, 0.85],
+		["frente", Vector2(1.08, 0.40), 6, -170.0, 0.40],
 	]
 	for entry in layers:
 		var layer := ParallaxLayer.new()
@@ -286,22 +578,33 @@ func _build_level() -> void:
 		_add_platform(rect, "parede")
 	for rect in pit_floors:
 		_add_platform(rect, "plataforma")
-	# Subsolo escuro (parede do pacote escurecida) sob o chão.
-	var x := world_left
-	while x < world_right:
-		_sprite("res://assets/mundo/%s/%s_parede_centro.png"
-			% [asset_dir, tile_prefix],
-			Vector2(x + 128, 756 + 128), Vector2.ONE, -3,
-			Color(0.20, 0.19, 0.22))
-		x += 256.0
-	# Paredes dos fossos (água e fosso seco).
+	# Subsolo: terra escura em grade exata de 512px (tile de chão
+	# escurecido), sem costuras — cross-section coerente do terreno.
+	for row_y in [760.0, 880.0]:
+		var x := world_left
+		while x < world_right:
+			var w := minf(512.0, world_right - x)
+			var spr := Sprite2D.new()
+			spr.texture = _tex("res://assets/mundo/%s/%s_chao_centro.png"
+				% [asset_dir, tile_prefix])
+			spr.centered = false
+			spr.region_enabled = true
+			spr.region_rect = Rect2(0, 0, w, 120)
+			spr.position = Vector2(x, row_y)
+			spr.z_index = -3
+			spr.modulate = Color(0.16, 0.14, 0.15)
+			add_child(spr)
+			x += 512.0
+	# Paredes dos fossos alinhadas às bordas do buraco.
 	for rect in pit_floors:
-		for px in [rect.position.x - 4.0,
-				rect.position.x + rect.size.x + 4.0]:
-			_sprite("res://assets/mundo/%s/%s_parede_centro.png"
+		for px in [rect.position.x - 18.0,
+				rect.position.x + rect.size.x + 18.0]:
+			var wall := _sprite(
+				"res://assets/mundo/%s/%s_parede_centro.png"
 				% [asset_dir, tile_prefix],
-				Vector2(px, 770), Vector2(0.25, 1.05), -2,
-				Color(0.55, 0.6, 0.68))
+				Vector2(px, 760), Vector2(0.14, 0.86), -2,
+				Color(0.42, 0.45, 0.52))
+			wall.offset = Vector2(0, -128)
 	_decorate()
 	_build_ladders()
 	_build_water()
@@ -324,30 +627,50 @@ func _add_platform(rect: Rect2, kind: String) -> void:
 	shape.shape = rect_shape
 	body.add_child(shape)
 	if kind == "chao":
-		# Tampas nas pontas + centro/variacao repetidos (512px).
+		# Grade exata sem sobreposição: tampa esquerda (256),
+		# centro/variação (512, último recortado) e tampa direita.
 		var x := rect.position.x
 		var end := rect.position.x + rect.size.x
-		_ground_tile("chao_esquerda", x, rect.position.y)
-		x += 200.0
+		_ground_tile("chao_esquerda", x, rect.position.y, 256.0)
+		x += 256.0
 		var flip := false
-		while x + 512.0 < end - 120.0:
+		while x < end - 256.0:
+			var w := minf(512.0, end - 256.0 - x)
 			_ground_tile("chao_variacao" if flip else "chao_centro",
-				x, rect.position.y)
-			x += 512.0
+				x, rect.position.y, w)
+			x += w
 			flip = not flip
-		_ground_tile("chao_centro", end - 512.0, rect.position.y)
-		_ground_tile("chao_direita", end - 200.0, rect.position.y)
+		_ground_tile("chao_direita", end - 256.0, rect.position.y, 256.0)
 	elif kind == "plataforma":
-		# Laje do pacote esticada ao Rect2, topo na superfície física.
+		# Laje com o topo EXATAMENTE na superfície física + suportes
+		# escuros nas pontas até o chão (fora dos fossos/água).
 		var spr := Sprite2D.new()
 		spr.texture = _tex("res://assets/mundo/%s/%s_plataforma_longa.png"
 			% [asset_dir, tile_prefix])
 		spr.centered = false
-		spr.position = rect.position + Vector2(0, -6)
+		spr.position = rect.position
 		spr.scale = Vector2(rect.size.x / 256.0,
 			(rect.size.y + 14.0) / 40.0)
 		spr.z_index = -1
 		add_child(spr)
+		if rect.position.y < 600.0:
+			for sx in [rect.position.x + 26.0,
+					rect.position.x + rect.size.x - 26.0]:
+				var over_pit := false
+				for pit in pit_floors:
+					if sx > pit.position.x - 30.0 and sx < \
+							pit.position.x + pit.size.x + 30.0:
+						over_pit = true
+				if over_pit:
+					continue
+				var h := 640.0 - (rect.position.y + rect.size.y)
+				var post := _sprite(
+					"res://assets/mundo/%s/%s_parede_centro.png"
+					% [asset_dir, tile_prefix],
+					Vector2(sx, rect.position.y + rect.size.y + h / 2.0),
+					Vector2(0.15, h / 256.0), -2,
+					Color(0.5, 0.48, 0.5))
+				post.offset = Vector2.ZERO
 	else:  # parede lateral: parede do pacote atrás do limite
 		var y := rect.position.y
 		while y < rect.position.y + rect.size.y:
@@ -357,67 +680,61 @@ func _add_platform(rect: Rect2, kind: String) -> void:
 				Vector2(0.55, 1.0), -2, Color(0.8, 0.78, 0.8))
 			y += 256.0
 
-
-func _ground_tile(name: String, x: float, top: float) -> void:
+func _ground_tile(name: String, x: float, top: float,
+		width: float = 512.0) -> void:
 	var spr := Sprite2D.new()
 	spr.texture = _tex("res://assets/mundo/%s/%s_%s.png"
 		% [asset_dir, tile_prefix, name])
 	spr.centered = false
+	spr.region_enabled = true
+	spr.region_rect = Rect2(0, 0, width, 120)
 	spr.position = Vector2(x, top)
 	spr.z_index = -1
 	add_child(spr)
 
 
+# Sprite ancorado pela área pintada real: base exatamente em
+# ground_y e centro horizontal no x pedido (nada flutuando).
+func _grounded(path: String, x: float, ground_y: float,
+		scale_v: float, z: int = -1,
+		modulate_c: Color = Color.WHITE) -> Sprite2D:
+	var spr := _sprite(path, Vector2(x, ground_y),
+		Vector2.ONE * scale_v, z, modulate_c)
+	var img := spr.texture.get_image()
+	var used := img.get_used_rect()
+	var size := spr.texture.get_size()
+	spr.offset = Vector2(
+		-(used.position.x + used.size.x / 2.0 - size.x / 2.0),
+		-(used.position.y + used.size.y - size.y / 2.0))
+	return spr
+
 func _decorate() -> void:
 	for entry in decor_defs:
-		var spr := _sprite("res://assets/mundo/%s.png" % entry[0],
-			Vector2(entry[1], entry[3]), Vector2.ONE * entry[2], -1)
-		spr.offset = Vector2(0, -88)
+		_grounded("res://assets/mundo/%s.png" % entry[0],
+			entry[1], entry[3], entry[2], -1)
+	# Obstáculos compartilhados ancorados no chão, um por trecho,
+	# longe de baús/checkpoint/loja (rework de organização).
+	var shared := "res://assets/mundo/compartilhados/obstaculo_%s_00.png"
 	if phase == 1:
-		_sprite("res://assets/mundo/compartilhados/obstaculo_poste_00.png",
-			Vector2(1520, 640), Vector2.ONE * 0.85, -1).offset = \
-			Vector2(0, -150)
-		_sprite("res://assets/mundo/compartilhados/obstaculo_onibus_00.png",
-			Vector2(2620, 640), Vector2.ONE * 0.72, -2).offset = \
-			Vector2(0, -96)
-		_sprite("res://assets/mundo/compartilhados/obstaculo_barril_00.png",
-			Vector2(1040, 640), Vector2.ONE * 0.55, 0).offset = \
-			Vector2(0, -80)
-		_sprite("res://assets/mundo/compartilhados/obstaculo_pneus_00.png",
-			Vector2(1980, 640), Vector2.ONE * 0.6, 0).offset = \
-			Vector2(0, -70)
-		_sprite("res://assets/mundo/compartilhados/obstaculo_escombro_00.png",
-			Vector2(2380, 640), Vector2.ONE * 0.7, 0).offset = \
-			Vector2(0, -60)
-		_sprite(
-			"res://assets/mundo/compartilhados/obstaculo_vegetacao_00.png",
-			Vector2(560, 640), Vector2.ONE * 0.7, 0).offset = \
-			Vector2(0, -60)
-	else:
-		# Obstáculos compartilhados com cara de hospital (só visual).
-		_sprite(
-			"res://assets/mundo/compartilhados/obstaculo_carrinho_00.png",
-			Vector2(880, 640), Vector2.ONE * 0.6, 0).offset = \
-			Vector2(0, -80)
-		_sprite("res://assets/mundo/compartilhados/obstaculo_vidro_00.png",
-			Vector2(1320, 640), Vector2.ONE * 0.6, 0).offset = \
-			Vector2(0, -80)
-		_sprite(
-			"res://assets/mundo/compartilhados/obstaculo_escombro_00.png",
-			Vector2(2050, 640), Vector2.ONE * 0.7, 0).offset = \
-			Vector2(0, -60)
-		_sprite(
-			"res://assets/mundo/compartilhados/obstaculo_fio_eletrico_00.png",
-			Vector2(2950, 640), Vector2.ONE * 0.6, 0).offset = \
-			Vector2(0, -90)
-		_sprite(
-			"res://assets/mundo/compartilhados/obstaculo_carrinho_00.png",
-			Vector2(3750, 640), Vector2.ONE * 0.6, 0).offset = \
-			Vector2(0, -80)
+		_grounded(shared % "vegetacao", 560, 640, 0.7, 0)
+		_grounded(shared % "barril", 1010, 640, 0.55, 0)
+		_grounded(shared % "poste", 1520, 640, 0.85, -1)
+		_grounded(shared % "pneus", 1980, 640, 0.6, 0)
+		_grounded(shared % "escombro", 2380, 640, 0.7, 0)
+		_grounded(shared % "onibus", 2620, 640, 0.72, -2)
+	elif phase == 2:
+		_grounded(shared % "carrinho", 880, 640, 0.6, 0)
+		_grounded(shared % "vidro", 1320, 640, 0.6, 0)
+		_grounded(shared % "escombro", 2050, 640, 0.7, 0)
+		_grounded(shared % "fio_eletrico", 2950, 640, 0.6, 0)
+		_grounded(shared % "carrinho", 3750, 640, 0.6, 0)
+	else:  # tutorial: poucos marcos, caminho limpo
+		_grounded(shared % "vegetacao", 480, 640, 0.7, 0)
+		_grounded(shared % "poste", 1700, 640, 0.85, -1)
+		_grounded(shared % "barril", 4400, 640, 0.55, 0)
+		_grounded(shared % "pneus", 5400, 640, 0.6, 0)
+		_grounded(shared % "escombro", 6400, 640, 0.7, 0)
 
-
-# Rótulo do mundo: sempre centrado numa caixa de largura fixa, mesma
-# fonte/tamanho por função — nada de texto solto desalinhado.
 func _sign(text: String, center: Vector2, size: int = 16,
 		width: float = 280.0, color: Color = Color(1, 0.96, 0.85)) -> Label:
 	var label := Label.new()
@@ -443,8 +760,8 @@ func _build_ladders() -> void:
 			"res://assets/mundo/compartilhados/obstaculo_escada_centro_00.png",
 			rect.get_center(), Vector2(1.35, rect.size.y / 136.0), 0)
 		spr.offset = Vector2(0, -22)
-		_sign("Escada: W/S",
-			Vector2(rect.get_center().x, rect.position.y - 34), 15, 180)
+		_sign("Escada: W / S",
+			Vector2(rect.get_center().x, rect.position.y - 30), 15, 200)
 
 
 func _anim_sprite(prefix: String, count: int, fps: float,
@@ -487,8 +804,8 @@ func _build_water() -> void:
 			"res://assets/mundo/efeitos/efeito_ambiente_agua_espuma.png",
 			Vector2(rect.get_center().x, rect.position.y + 26),
 			Vector2(0.6, 0.6), 4, Color(1, 1, 1, 0.8))
-		_sign("Água: W/S nada, Espaço sai",
-			Vector2(rect.get_center().x, rect.position.y - 40), 15)
+		_sign("Água: W / S nada, Espaço sai",
+			Vector2(rect.get_center().x, rect.position.y - 36), 15, 320)
 
 
 func _build_ambient_fx() -> void:
@@ -530,11 +847,9 @@ func _build_ambient_fx() -> void:
 func _build_exit() -> void:
 	if exit_x < 0.0:
 		return
-	_sprite(
+	_grounded(
 		"res://assets/mundo/compartilhados/obstaculo_portao_aberto_00.png",
-		Vector2(exit_x, 640), Vector2.ONE * 0.8, -1).offset = \
-		Vector2(0, -140)
-
+		exit_x, 640, 0.8, -1)
 
 # ---------- checkpoint e loja ----------
 
@@ -545,10 +860,9 @@ var shop_prompt: Label
 
 
 func _build_checkpoint() -> void:
-	checkpoint_sprite = _sprite(
+	checkpoint_sprite = _grounded(
 		"res://assets/mundo/checkpoint/checkpoint_acampamento_inativo.png",
-		checkpoint_pos, Vector2.ONE * 0.5, -1)
-	checkpoint_sprite.offset = Vector2(0, -176)
+		checkpoint_pos.x, checkpoint_pos.y, 0.5, -1)
 	checkpoint_glow = _anim_sprite(
 		"res://assets/mundo/checkpoint/efeito_ambiente_checkpoint",
 		4, 6.0, checkpoint_pos + Vector2(0, -56),
@@ -557,10 +871,9 @@ func _build_checkpoint() -> void:
 	checkpoint_glow.visible = false
 	_sign("Checkpoint", checkpoint_pos + Vector2(0, -196), 16)
 	checkpoint_prompt = _sign("[E] ativar o checkpoint",
-		checkpoint_pos + Vector2(0, -168), 16, 320,
+		checkpoint_pos + Vector2(0, -226), 16, 340,
 		Color(1, 0.88, 0.5))
 	checkpoint_prompt.visible = false
-
 
 func activate_checkpoint() -> void:
 	if checkpoint_active:
@@ -576,15 +889,12 @@ func activate_checkpoint() -> void:
 
 
 func _build_shop() -> void:
-	var bench := _sprite(
-		"res://assets/mundo/loja/loja_bancada_ativa.png",
-		shop_pos, Vector2.ONE * 0.46, -1)
-	bench.offset = Vector2(0, -176)
+	_grounded("res://assets/mundo/loja/loja_bancada_ativa.png",
+		shop_pos.x, shop_pos.y, 0.46, -1)
 	_sign("Laboratório portátil", shop_pos + Vector2(0, -196), 16)
 	shop_prompt = _sign("[E] ver a loja",
-		shop_pos + Vector2(0, -168), 16, 320, Color(1, 0.88, 0.5))
+		shop_pos + Vector2(0, -226), 16, 340, Color(1, 0.88, 0.5))
 	shop_prompt.visible = false
-
 
 # ---------- baús e placas ----------
 
@@ -619,7 +929,11 @@ func _make_chest(kind: String, weapon_id: int, pos: Vector2,
 	add_child(node)
 	var spr := Sprite2D.new()
 	spr.texture = _chest_texture(kind, "fechado")
-	spr.offset = Vector2(0, -176)
+	var cimg := spr.texture.get_image().get_used_rect()
+	var csize := spr.texture.get_size()
+	spr.offset = Vector2(
+		-(cimg.position.x + cimg.size.x / 2.0 - csize.x / 2.0),
+		-(cimg.position.y + cimg.size.y - csize.y / 2.0))
 	spr.scale = Vector2.ONE * 0.32
 	node.add_child(spr)
 	var icon_node := Sprite2D.new()
@@ -635,45 +949,44 @@ func _make_chest(kind: String, weapon_id: int, pos: Vector2,
 	else:
 		icon_node.texture = load("res://assets/icones/icone_essencia.png")
 		label_text = "Essência"
-	icon_node.position = Vector2(0, -92)
-	icon_node.scale = Vector2.ONE * 0.5
+	icon_node.position = Vector2(0, -78)
+	icon_node.scale = Vector2.ONE * 0.38
 	node.add_child(icon_node)
-	# Nome centrado sobre o baú, prompt [E] logo abaixo: grade fixa.
+	# Rework: placa+nome só aparecem perto (<=300px); de longe só
+	# o ícone pequeno marca o baú — sem fileira de placas na tela.
 	var plate := _sprite(
 		"res://assets/mundo/interface/elementos/ui_placa_rotulo.png",
-		pos + Vector2(0, -140), Vector2(0.62, 0.62), 3)
+		pos + Vector2(0, -128), Vector2(0.55, 0.55), 3)
 	plate.modulate.a = 0.9
-	_sign(label_text, pos + Vector2(0, -140), 16, 240)
-	var prompt := _sign(prompt_text, pos + Vector2(0, -114), 15, 300,
+	plate.visible = false
+	var name_label := _sign(label_text, pos + Vector2(0, -128), 16, 240)
+	name_label.visible = false
+	var prompt := _sign(prompt_text, pos + Vector2(0, -162), 15, 320,
 		Color(1, 0.88, 0.5))
 	prompt.visible = false
 	chests.append({"node": node, "sprite": spr, "prompt": prompt,
 		"kind": kind, "pos": pos, "opened": false, "icon": icon_node,
-		"open_timer": 0.0})
+		"open_timer": 0.0, "plate": plate, "name_label": name_label})
 	if kind == "essence" and chest_node == null:
 		chest_node = node
 		chest_prompt = prompt
 
 
 func _build_signs() -> void:
-	# Placas desenhadas do pacote (texto já pintado na arte).
+	# Placas desenhadas do pacote (só no tutorial, menores e
+	# ancoradas no chão; nas fases quem ensina é o tutorial).
 	for entry in sign_defs:
-		var spr := _sprite(
-			"res://assets/mundo/placas/obstaculo_placa_%s_00.png"
-			% entry[0], entry[1], Vector2.ONE * 0.30, 0)
-		spr.offset = Vector2(0, -176)
-
+		_grounded("res://assets/mundo/placas/obstaculo_placa_%s_00.png"
+			% entry[0], entry[1].x, entry[1].y, 0.24, 0)
 
 func _build_area_signs() -> void:
-	# Placas de área do layout (Recepção, Quarentena...): placa do
-	# pacote + texto centrado, sempre no mesmo tamanho/altura.
+	# Placas de área discretas, mesmo tamanho em toda a fase.
 	for entry in area_signs:
 		var plate := _sprite(
 			"res://assets/mundo/interface/elementos/ui_placa_rotulo.png",
-			entry[1], Vector2(0.85, 0.85), 3)
-		plate.modulate.a = 0.92
-		_sign(entry[0], entry[1], 17, 260)
-
+			entry[1], Vector2(0.62, 0.62), 3)
+		plate.modulate.a = 0.85
+		_sign(entry[0], entry[1], 15, 220)
 
 # ---------- zumbis, HUD, morte/respawn, vitória ----------
 
@@ -832,7 +1145,9 @@ func _build_hud() -> void:
 	# Inferior esquerdo: lembrete curto de comandos.
 	_hud_label(hud, Vector2(HUD_MARGIN, 684), 14,
 		Color(1, 1, 1, 0.85)).text = \
+		"[Esc] pausa / pular tutorial" if phase == 0 else \
 		"[E] interagir  •  [Esc] pausa  •  [1-8] armas"
+	_build_tutorial_panel(hud)
 	# Aviso único central (desbloqueio/pickup/checkpoint): um só lugar.
 	toast_panel = _hud_tex(hud,
 		"res://assets/mundo/interface/elementos/ui_hud_painel.png",
@@ -842,11 +1157,17 @@ func _build_hud() -> void:
 		Color(1.0, 0.9, 0.55), 600, HORIZONTAL_ALIGNMENT_CENTER)
 	toast_label.visible = false
 	# Título da fase ao entrar (some sozinho).
-	splash_label = _hud_label(hud, Vector2(240, 250), 52, cream,
+	var splash_panel := _hud_tex(hud,
+		"res://assets/mundo/interface/elementos/ui_hud_painel.png",
+		Vector2(290, 168), Vector2(700, 150))
+	splash_panel.modulate.a = 0.82
+	splash_panel.visible = false
+	splash_label = _hud_label(hud, Vector2(240, 196), 46, cream,
 		800, HORIZONTAL_ALIGNMENT_CENTER)
 	splash_label.text = phase_title
 	splash_label.visible = false
-	splash_sub = _hud_label(hud, Vector2(240, 322), 22,
+	splash_label.set_meta("panel", splash_panel)
+	splash_sub = _hud_label(hud, Vector2(240, 262), 22,
 		Color(0.85, 1.0, 0.9), 800, HORIZONTAL_ALIGNMENT_CENTER)
 	splash_sub.text = phase_subtitle
 	splash_sub.visible = false
@@ -877,6 +1198,9 @@ func _show_phase_splash() -> void:
 		return
 	splash_label.visible = true
 	splash_sub.visible = true
+	var panel: TextureRect = splash_label.get_meta("panel")
+	panel.visible = true
+	panel.modulate.a = 0.82
 	splash_label.modulate.a = 1.0
 	splash_sub.modulate.a = 1.0
 	_splash_timer = 2.6
@@ -892,6 +1216,14 @@ var death_layer: CanvasLayer
 var victory_layer: CanvasLayer
 var loading_layer: CanvasLayer
 var victory_next_button: TextureButton
+var version_label: Label
+var update_layer: CanvasLayer
+var update_label: Label
+var update_bar_bg: ColorRect
+var update_bar_fg: ColorRect
+var update_status_label: Label
+var updater: Node
+var _update_checked := false
 
 
 func _overlay_layer(layer_no: int) -> CanvasLayer:
@@ -973,15 +1305,22 @@ func _build_overlays() -> void:
 	_hud_tex(menu_layer,
 		"res://assets/mundo/interface/elementos/ui_titulo_logo.png",
 		Vector2(390, 44), Vector2(500, 116))
-	_hud_label(menu_layer, Vector2(240, 172), 22, cream, 800,
+	_hud_label(menu_layer, Vector2(240, 172), 21, cream, 800,
 		HORIZONTAL_ALIGNMENT_CENTER).text = \
-		"%s\n%s" % [phase_title, phase_subtitle]
-	_menu_button(menu_layer, "jogar", Vector2(480, 262), start_game)
-	_text_button(menu_layer, "Selecionar fase", Vector2(480, 354),
+		"A mensageira da cura atravessa as ruínas.\n" \
+		+ "Jogar começa pelo tutorial guiado."
+	_menu_button(menu_layer, "jogar", Vector2(480, 240),
+		func() -> void: start_from_menu(0))
+	_text_button(menu_layer, "Selecionar fase", Vector2(480, 328),
 		show_phase_select)
-	_menu_button(menu_layer, "sair", Vector2(480, 446),
+	_text_button(menu_layer, "Pular tutorial", Vector2(480, 416),
+		func() -> void: start_from_menu(1))
+	_menu_button(menu_layer, "sair", Vector2(480, 504),
 		func() -> void: get_tree().quit())
-	_hud_label(menu_layer, Vector2(140, 632), 16,
+	version_label = _hud_label(menu_layer, Vector2(24, 684), 15,
+		Color(1, 1, 1, 0.8))
+	version_label.text = "Versão " + GameVersion.VERSION
+	_hud_label(menu_layer, Vector2(140, 596), 16,
 		Color(1, 1, 1, 0.92), 1000,
 		HORIZONTAL_ALIGNMENT_CENTER).text = \
 		"A/D correr  •  Ctrl andar  •  Espaço pular  •  Shift dash  •  " \
@@ -993,12 +1332,14 @@ func _build_overlays() -> void:
 	select_layer = _overlay_layer(36)
 	_overlay_bg(select_layer,
 		"res://assets/mundo/interface/fundos/ui_menu_principal_fundo.png")
-	_center_title(select_layer, "Selecionar fase", 120)
+	_center_title(select_layer, "Selecionar fase", 96)
+	_text_button(select_layer, "Tutorial — Aprenda a jogar",
+		Vector2(400, 196), func() -> void: choose_phase(0), 480.0)
 	_text_button(select_layer, "Fase 1 — Cidade destruída",
-		Vector2(400, 240), func() -> void: choose_phase(1), 480.0)
+		Vector2(400, 292), func() -> void: choose_phase(1), 480.0)
 	_text_button(select_layer, "Fase 2 — Hospital abandonado",
-		Vector2(400, 340), func() -> void: choose_phase(2), 480.0)
-	_menu_button(select_layer, "voltar", Vector2(480, 460),
+		Vector2(400, 388), func() -> void: choose_phase(2), 480.0)
+	_menu_button(select_layer, "voltar", Vector2(480, 500),
 		hide_phase_select)
 	# Pausa.
 	pause_layer = _overlay_layer(31)
@@ -1008,11 +1349,15 @@ func _build_overlays() -> void:
 	_center_title(pause_layer, "Pausa", 150)
 	_hud_label(pause_layer, Vector2(240, 216), 20, cream, 800,
 		HORIZONTAL_ALIGNMENT_CENTER).text = phase_title
-	_menu_button(pause_layer, "continuar", Vector2(480, 262),
+	_menu_button(pause_layer, "continuar", Vector2(480, 240),
 		toggle_pause)
-	_menu_button(pause_layer, "menu_principal", Vector2(480, 354),
-		go_to_menu)
-	_menu_button(pause_layer, "sair", Vector2(480, 446),
+	if phase == 0:
+		_text_button(pause_layer, "Pular tutorial", Vector2(480, 328),
+			func() -> void: choose_phase(1))
+	_menu_button(pause_layer, "menu_principal",
+		Vector2(480, 416 if phase == 0 else 328), go_to_menu)
+	_menu_button(pause_layer, "sair",
+		Vector2(480, 504 if phase == 0 else 416),
 		func() -> void: get_tree().quit())
 	# Loja (visual, sem preços/economia — "em breve").
 	shop_layer = _overlay_layer(32)
@@ -1026,9 +1371,11 @@ func _build_overlays() -> void:
 	_hud_label(shop_layer, Vector2(340, 200), 21,
 		Color(0.75, 1.0, 0.85), 600,
 		HORIZONTAL_ALIGNMENT_CENTER).text = \
-		"Loja em breve!\nMunição, cura e equipamentos ainda\n" \
-		+ "não têm preço nem efeito definidos.\n" \
-		+ "As armas continuam nos baús da fase."
+		"Loja em breve!\n" \
+		+ "Aqui você gastará a essência coletada dos zumbis\n" \
+		+ "em munição, cura e equipamentos. Os preços ainda\n" \
+		+ "não foram definidos — por enquanto, as armas e a\n" \
+		+ "munição continuam nos baús espalhados pela fase."
 	var icons := ["icone_municao_pistola", "icone_kit_medico",
 		"icone_bandagem", "icone_caixa_municao", "icone_essencia"]
 	for i in icons.size():
@@ -1040,16 +1387,23 @@ func _build_overlays() -> void:
 	_overlay_bg(death_layer,
 		"res://assets/mundo/interface/fundos/ui_morte_fundo.png", 0.88)
 	death_label = _center_title(death_layer,
-		"A Luna caiu...\nmas a cura não pode parar.", 290, 44)
+		"A Luna caiu...\nMas a cura não pode parar.\nVocê renasce no checkpoint.", 290, 44)
 	# Vitória (+ próxima fase a partir da Fase 1).
 	victory_layer = _overlay_layer(34)
 	_overlay_bg(victory_layer,
 		"res://assets/mundo/interface/fundos/ui_vitoria_fundo.png", 0.93)
 	victory_label = _center_title(victory_layer,
-		"Vitória! A cura avança.", 210, 48)
+		"Tutorial concluído!" if phase == 0
+		else "Vitória! A cura avança.", 210, 48)
 	_hud_label(victory_layer, Vector2(240, 286), 22, cream, 800,
-		HORIZONTAL_ALIGNMENT_CENTER).text = phase_title + " concluída"
-	if phase == 1:
+		HORIZONTAL_ALIGNMENT_CENTER).text = \
+		"Você aprendeu tudo. Agora a cidade espera." if phase == 0 \
+		else phase_title + " concluída"
+	if phase == 0:
+		victory_next_button = _text_button(victory_layer,
+			"Começar a Fase 1", Vector2(400, 336),
+			func() -> void: choose_phase(1), 480.0)
+	elif phase == 1:
 		victory_next_button = _text_button(victory_layer,
 			"Próxima fase: Hospital", Vector2(400, 336),
 			func() -> void: choose_phase(2), 480.0)
@@ -1062,6 +1416,35 @@ func _build_overlays() -> void:
 	_menu_button(victory_layer, "menu_principal", Vector2(480, 520),
 		go_to_menu)
 	# Carregando (transição curta do menu para a fase).
+	# Atualizador automático (GitHub): prompt + progresso no menu.
+	update_layer = _overlay_layer(40)
+	_overlay_bg(update_layer,
+		"res://assets/mundo/interface/fundos/ui_menu_principal_fundo.png",
+		0.9)
+	_hud_tex(update_layer,
+		"res://assets/mundo/interface/elementos/ui_hud_painel.png",
+		Vector2(290, 190), Vector2(700, 320))
+	_center_title(update_layer, "Atualização disponível", 222, 36)
+	update_label = _hud_label(update_layer, Vector2(340, 282), 21,
+		cream, 600, HORIZONTAL_ALIGNMENT_CENTER)
+	update_bar_bg = ColorRect.new()
+	update_bar_bg.color = Color(0, 0, 0, 0.55)
+	update_bar_bg.position = Vector2(390, 392)
+	update_bar_bg.size = Vector2(500, 22)
+	update_bar_bg.visible = false
+	update_layer.add_child(update_bar_bg)
+	update_bar_fg = ColorRect.new()
+	update_bar_fg.color = Color(0.45, 0.95, 0.6)
+	update_bar_fg.position = Vector2(392, 394)
+	update_bar_fg.size = Vector2(0, 18)
+	update_bar_fg.visible = false
+	update_layer.add_child(update_bar_fg)
+	_text_button(update_layer, "Baixar agora", Vector2(330, 436),
+		_on_update_download, 300.0)
+	_text_button(update_layer, "Depois", Vector2(650, 436),
+		func() -> void: update_layer.visible = false, 300.0)
+	update_status_label = _hud_label(menu_layer, Vector2(856, 684),
+		15, Color(1, 1, 1, 0.75), 400, HORIZONTAL_ALIGNMENT_RIGHT)
 	loading_layer = _overlay_layer(35)
 	_overlay_bg(loading_layer,
 		"res://assets/mundo/interface/fundos/ui_menu_principal_fundo.png")
@@ -1074,6 +1457,59 @@ func show_menu() -> void:
 	Audio.start_menu_music()
 	menu_layer.visible = true
 	get_tree().paused = true
+	_check_updates()
+
+
+func _check_updates() -> void:
+	if _update_checked:
+		return
+	_update_checked = true
+	updater = Node.new()
+	updater.set_script(load("res://scripts/updater.gd"))
+	add_child(updater)
+	updater.update_available.connect(_on_update_available)
+	updater.download_progress.connect(_on_update_progress)
+	updater.update_ready.connect(_on_update_ready)
+	updater.update_failed.connect(_on_update_failed)
+	updater.no_update.connect(
+		func() -> void: update_status_label.text = "Jogo atualizado.")
+	update_status_label.text = "Verificando atualizações..."
+	updater.check()
+
+
+func _on_update_available(info: Dictionary) -> void:
+	update_status_label.text = ""
+	var notes := str(info.get("notes", ""))
+	update_label.text = "Versão %s (você tem a %s).\n%s\n" \
+		% [str(info.get("version", "?")), GameVersion.VERSION, notes] \
+		+ "O jogo baixa e reinicia sozinho na versão nova."
+	update_layer.visible = true
+
+
+func _on_update_download() -> void:
+	update_label.text = "Baixando atualização... não feche o jogo."
+	update_bar_bg.visible = true
+	update_bar_fg.visible = true
+	updater.download_and_apply()
+
+
+func _on_update_progress(fraction: float) -> void:
+	update_bar_fg.size.x = 496.0 * fraction
+	update_label.text = "Baixando atualização... %d%%" \
+		% int(fraction * 100.0)
+
+
+func _on_update_ready(version: String) -> void:
+	update_label.text = "Atualização %s instalada!\n" % version \
+		+ "Reiniciando o jogo..."
+	await get_tree().create_timer(1.2).timeout
+	updater.restart_game()
+
+
+func _on_update_failed(message: String) -> void:
+	# Discreto: nunca bloqueia o jogo (offline abre normal).
+	update_layer.visible = false
+	update_status_label.text = message
 
 
 func show_phase_select() -> void:
@@ -1105,6 +1541,14 @@ func choose_phase(n: int) -> void:
 		queue_free()
 
 
+func start_from_menu(target: int) -> void:
+	# Jogar = tutorial (0); Pular tutorial = Fase 1 (1).
+	if phase == target:
+		start_game()
+	else:
+		choose_phase(target)
+
+
 func start_game() -> void:
 	Audio.play("ui_iniciar_jogo")
 	Audio.start_phase_music(phase)
@@ -1127,6 +1571,8 @@ func toggle_pause() -> void:
 
 
 func open_shop() -> void:
+	if phase == 0:
+		_tut_flags["abriu"] = true
 	Audio.play("item_loja_abrir", shop_pos)
 	shop_open = true
 	shop_layer.visible = true
@@ -1195,6 +1641,7 @@ func _update_music_state(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_update_music_state(delta)
+	_tutorial_update(delta)
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		var a := clampf(_toast_timer / 0.6, 0.0, 1.0)
@@ -1211,6 +1658,9 @@ func _process(delta: float) -> void:
 			splash_sub.modulate.a = sa
 			splash_label.visible = _splash_timer > 0.0
 			splash_sub.visible = _splash_timer > 0.0
+			var sp: TextureRect = splash_label.get_meta("panel")
+			sp.visible = _splash_timer > 0.0
+			sp.modulate.a = sa * 0.82
 	if _damage_flash_timer > 0.0:
 		_damage_flash_timer -= delta
 		damage_flash.visible = _damage_flash_timer > 0.0
@@ -1231,7 +1681,9 @@ func _process(delta: float) -> void:
 			low_health_overlay.modulate.a = 0.65 + 0.3 * sin(
 				Time.get_ticks_msec() / 280.0)
 		essence_label.text = "Essência: %d" % player.essence
-		zombies_label.text = "Zumbis: %d" % zombies_remaining
+		zombies_label.text = ("Passo %d/%d" % [mini(tutorial_step + 1,
+			TUTORIAL_STEPS.size()), TUTORIAL_STEPS.size()]) if phase == 0 \
+			else "Zumbis: %d" % zombies_remaining
 		var wid: int = player.current_weapon
 		if wid > 0:
 			var key: String = WeaponData.ORDER[wid - 1]
@@ -1264,8 +1716,11 @@ func _process(delta: float) -> void:
 			player.play_victory()
 	if is_instance_valid(player) and not get_tree().paused:
 		for chest in chests:
-			chest.prompt.visible = not chest.opened \
-				and player.global_position.distance_to(chest.pos) < 95.0
+			var dist: float = player.global_position.distance_to(chest.pos)
+			chest.prompt.visible = not chest.opened and dist < 95.0
+			var show_plate: bool = not chest.opened and dist < 300.0
+			chest.plate.visible = show_plate
+			chest.name_label.visible = show_plate
 			if chest.open_timer > 0.0:
 				chest.open_timer -= delta
 				if chest.open_timer <= 0.0:
@@ -1319,6 +1774,8 @@ func _on_player_interacted(node: Node) -> void:
 
 func _on_zombie_died() -> void:
 	zombies_remaining -= 1
+	if phase == 0:
+		return  # tutorial vence na saída, não matando os treinos
 	if zombies_remaining <= 0 and not victory_shown:
 		victory_shown = true
 		player.play_victory()
