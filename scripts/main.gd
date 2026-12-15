@@ -1,5 +1,5 @@
 extends Node2D
-## Fase de teste da Etapa 1 — ruínas ao amanhecer.
+## Fase de teste — Etapa 2 (combate e magia) — ruínas ao amanhecer.
 ## Cenário montado por código: parallax, plataformas e decoração.
 
 const GROUND_COLOR := Color(0.23, 0.18, 0.16)
@@ -11,6 +11,7 @@ func _ready() -> void:
 	_build_sky()
 	_build_parallax()
 	_build_level()
+	_ready_etapa2()
 
 
 func _build_sky() -> void:
@@ -120,3 +121,82 @@ func _decorate() -> void:
 		Vector2(1445, 445), Vector2(1442, 458), Vector2(1388, 448)])
 	pole.color = Color(0.2, 0.18, 0.2)
 	add_child(pole)
+
+
+# ---------- Etapa 2: zumbis, HUD de vida/mana/essência e respawn ----------
+
+const ZombieScene := preload("res://scenes/zombie.tscn")
+const SPAWN_POINT := Vector2(180, 620)
+
+var player: Node2D = null
+var health_bar: ColorRect
+var mana_bar: ColorRect
+var essence_label: Label
+var death_label: Label
+const BAR_WIDTH := 260.0
+
+
+func _ready_etapa2() -> void:
+	player = $Player
+	_spawn_zombies()
+	_build_hud()
+	player.died.connect(_on_player_died)
+
+
+func _spawn_zombies() -> void:
+	for pos in [Vector2(950, 640), Vector2(1800, 640), Vector2(2500, 640), Vector2(3050, 640)]:
+		var zombie := ZombieScene.instantiate()
+		zombie.position = pos
+		add_child(zombie)
+
+
+func _build_hud() -> void:
+	var hud := CanvasLayer.new()
+	add_child(hud)
+	health_bar = _make_bar(hud, Vector2(24, 16), Color(0.85, 0.25, 0.3))
+	mana_bar = _make_bar(hud, Vector2(24, 38), Color(0.25, 0.75, 0.95))
+	essence_label = Label.new()
+	essence_label.position = Vector2(300, 14)
+	essence_label.add_theme_font_size_override("font_size", 22)
+	essence_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.8))
+	essence_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	essence_label.text = "Essência: 0"
+	hud.add_child(essence_label)
+	death_label = Label.new()
+	death_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	death_label.add_theme_font_size_override("font_size", 44)
+	death_label.add_theme_color_override("font_color", Color(1, 0.9, 0.85))
+	death_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	death_label.text = "A Luna caiu... mas a cura não pode parar."
+	death_label.visible = false
+	hud.add_child(death_label)
+
+
+func _make_bar(hud: CanvasLayer, pos: Vector2, color: Color) -> ColorRect:
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, 0.55)
+	back.position = pos - Vector2(2, 2)
+	back.size = Vector2(BAR_WIDTH + 4, 18)
+	hud.add_child(back)
+	var bar := ColorRect.new()
+	bar.color = color
+	bar.position = pos
+	bar.size = Vector2(BAR_WIDTH, 14)
+	hud.add_child(bar)
+	return bar
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(player) and health_bar:
+		health_bar.size.x = BAR_WIDTH * clampf(float(player.health) / float(player.MAX_HEALTH), 0.0, 1.0)
+		mana_bar.size.x = BAR_WIDTH * clampf(player.mana / player.MAX_MANA, 0.0, 1.0)
+		essence_label.text = "Essência: %d" % player.essence
+
+
+func _on_player_died() -> void:
+	death_label.visible = true
+	await get_tree().create_timer(1.4).timeout
+	player.respawn(SPAWN_POINT)
+	death_label.visible = false

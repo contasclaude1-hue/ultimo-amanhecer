@@ -13,24 +13,24 @@ position = Vector2(180, 620)
 
 [node name="Title" type="Label" parent="HUD"]
 offset_left = 24.0
-offset_top = 16.0
+offset_top = 64.0
 offset_right = 700.0
-offset_bottom = 56.0
+offset_bottom = 104.0
 theme_override_colors/font_color = Color(1, 0.95, 0.85, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 30
-text = "O Último Amanhecer — Etapa 1"
+text = "O Último Amanhecer — Etapa 2"
 
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 24.0
-offset_top = 56.0
+offset_top = 104.0
 offset_right = 900.0
-offset_bottom = 92.0
+offset_bottom = 140.0
 theme_override_colors/font_color = Color(1, 1, 1, 0.9)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.7)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 18
-text = "A/D ou setas: correr   •   Espaço/W: pular (segure = pulo alto)   •   Shift: dash"
+text = "A/D: correr   •   Espaço: pular   •   Shift: dash   •   Mouse: mirar   •   Clique esquerdo: magia"

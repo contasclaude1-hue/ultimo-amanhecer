@@ -18,6 +18,26 @@ const DASH_SPEED := 720.0
 const DASH_TIME := 0.16
 const DASH_COOLDOWN := 0.45
 
+# Etapa 2 — combate e magia.
+const MAX_HEALTH := 100
+const MAX_MANA := 100.0
+const MANA_COST := 10.0
+const MANA_REGEN := 14.0
+const SHOOT_COOLDOWN := 0.25
+const PROJECTILE_SPEED := 920.0
+const INVINCIBLE_TIME := 0.8
+
+signal died
+
+var health := MAX_HEALTH
+var mana := MAX_MANA
+var essence := 0
+var shoot_timer := 0.0
+var invincible_timer := 0.0
+var dead := false
+
+const ProjectileScript := preload("res://scripts/projectile.gd")
+
 var coyote_timer := 0.0
 var jump_buffer_timer := 0.0
 var dash_timer := 0.0
@@ -28,6 +48,9 @@ var facing := 1
 
 
 func _ready() -> void:
+	add_to_group("player")
+	collision_layer = 2
+	collision_mask = 1
 	_build_sprite_frames()
 	sprite.play("idle")
 
@@ -58,7 +81,7 @@ func _add_animation(frames: SpriteFrames, anim: String, prefix: String, count: i
 
 
 func _physics_process(delta: float) -> void:
-	var direction := Input.get_axis("move_left", "move_right")
+	var direction := 0.0 if dead else Input.get_axis("move_left", "move_right")
 	if direction != 0.0:
 		facing = 1 if direction > 0.0 else -1
 		sprite.flip_h = facing < 0
@@ -106,6 +129,17 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_released("jump") and velocity.y < 0.0:
 			velocity.y *= JUMP_CUT_MULTIPLIER
 
+	# Etapa 2: mana regenera, timers de tiro/invencibilidade.
+	mana = minf(mana + MANA_REGEN * delta, MAX_MANA)
+	shoot_timer -= delta
+	if invincible_timer > 0.0:
+		invincible_timer -= delta
+		sprite.modulate.a = 0.45 if int(invincible_timer * 14.0) % 2 == 0 else 1.0
+		if invincible_timer <= 0.0:
+			sprite.modulate = Color.WHITE
+	if not dead and Input.is_action_pressed("shoot") and shoot_timer <= 0.0 and mana >= MANA_COST:
+		_shoot()
+
 	move_and_slide()
 	_update_animation(direction)
 
@@ -118,3 +152,51 @@ func _update_animation(direction: float) -> void:
 		target = "run"
 	if sprite.animation != target:
 		sprite.play(target)
+
+
+func _shoot() -> void:
+	shoot_timer = SHOOT_COOLDOWN
+	mana -= MANA_COST
+	var origin := global_position + Vector2(0, -62)
+	var target := get_global_mouse_position()
+	var direction := (target - origin)
+	if direction.length() < 8.0:
+		direction = Vector2(facing, 0)
+	direction = direction.normalized()
+	facing = 1 if direction.x >= 0.0 else -1
+	sprite.flip_h = facing < 0
+	var projectile := Area2D.new()
+	projectile.set_script(ProjectileScript)
+	projectile.global_position = origin + direction * 26.0
+	get_parent().add_child(projectile)
+	projectile.launch(direction, PROJECTILE_SPEED)
+
+
+func take_damage(amount: int, from_position: Vector2) -> void:
+	if dead or invincible_timer > 0.0:
+		return
+	health -= amount
+	invincible_timer = INVINCIBLE_TIME
+	sprite.modulate = Color(2.5, 0.5, 0.5)
+	var knock := signf(global_position.x - from_position.x)
+	if knock == 0.0:
+		knock = -float(facing)
+	velocity.x = knock * 380.0
+	velocity.y = -260.0
+	if health <= 0:
+		dead = true
+		died.emit()
+
+
+func add_essence(amount: int) -> void:
+	essence += amount
+
+
+func respawn(at_position: Vector2) -> void:
+	global_position = at_position
+	velocity = Vector2.ZERO
+	health = MAX_HEALTH
+	mana = MAX_MANA
+	invincible_timer = 1.0
+	dead = false
+	sprite.modulate = Color.WHITE

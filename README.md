@@ -1,22 +1,31 @@
-# O Último Amanhecer — Etapa 1
+# O Último Amanhecer — Etapa 2
 
 Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
 atravessa as ruínas de uma cidade pós-apocalíptica.
 
-## Como abrir e testar
-1. Abra o **Godot 4** (4.3 ou mais novo).
-2. Clique em **Importar** e selecione o arquivo `project.godot` desta pasta.
-3. Aperte **F5** (ou o botão ▶) para jogar.
+## Como jogar
+- **Windows:** baixe o ZIP da Etapa 2, extraia e dê dois cliques em
+  `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
+  "Executar assim mesmo").
+- **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
 
 ## Controles
 - **A/D ou ←/→** — correr
 - **Espaço / W / ↑** — pular (segurar = pulo alto, soltar = pulo curto)
 - **Shift** — dash
+- **Mouse** — mirar a magia
+- **Clique esquerdo** — atirar esfera de energia (gasta mana)
 
 ## O que tem nesta etapa
-- Movimentação precisa estilo Celeste: aceleração suave, pulo de altura
-  variável, coyote time, jump buffer e queda mais rápida que a subida.
-- Animações desenhadas à mão da Luna: idle, corrida, pulo e queda.
-- Fase de teste nas ruínas ao amanhecer, com parallax e plataformas.
+- Movimentação precisa estilo Celeste: coyote time, jump buffer, pulo de
+  altura variável e dash (Etapa 1).
+- **Magia principal:** esfera de energia verde-azulada mirando com o mouse,
+  ~4 tiros/s, 10 de mana por tiro, mana regenera com o tempo.
+- **HUD:** barras de vida e mana + contador de essência.
+- **Zumbi comum** desenhado à mão (andar e ataque): patrulha, persegue a
+  Luna ao detectar, ataca com as garras; morre com 3 tiros e solta
+  essência que voa até a Luna. São 4 na fase de teste.
+- Dano na Luna: flash vermelho, empurrão e breve invencibilidade.
+  Se a vida zerar, ela renasce no início (essência mantida).
 
-Combate, zumbis, magias, loja e chefes entram nas próximas etapas.
+Loja, chefes, puzzles e novas magias entram nas próximas etapas.
