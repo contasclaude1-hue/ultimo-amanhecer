@@ -26,6 +26,11 @@ const MANA_REGEN := 14.0
 const SHOOT_COOLDOWN := 0.25
 const PROJECTILE_SPEED := 920.0
 const INVINCIBLE_TIME := 0.8
+# Ataque básico: golpe de cano de metal (clique esquerdo, sem mana).
+const MELEE_DAMAGE := 10
+const MELEE_COOLDOWN := 0.35
+const MELEE_RANGE := 108.0
+const MELEE_HEIGHT := 118.0
 
 signal died
 
@@ -33,10 +38,12 @@ var health := MAX_HEALTH
 var mana := MAX_MANA
 var essence := 0
 var shoot_timer := 0.0
+var melee_timer := 0.0
 var invincible_timer := 0.0
 var dead := false
 
 const ProjectileScript := preload("res://scripts/projectile.gd")
+const MeleeSwingScript := preload("res://scripts/melee_swing.gd")
 
 var coyote_timer := 0.0
 var jump_buffer_timer := 0.0
@@ -59,7 +66,7 @@ func _ready() -> void:
 
 func _build_sprite_frames() -> void:
 	var frames := SpriteFrames.new()
-	_add_animation(frames, "idle", "idle", 4, 6.0)
+	_add_animation(frames, "idle", "idle", 8, 8.0)
 	_add_animation(frames, "run", "run", 8, 14.0)
 	# jump usa os quadros de impulso/subida; fall usa o de queda.
 	frames.add_animation("jump")
@@ -137,11 +144,14 @@ func _physics_process(delta: float) -> void:
 	# Etapa 2: mana regenera, timers de tiro/invencibilidade.
 	mana = minf(mana + MANA_REGEN * delta, MAX_MANA)
 	shoot_timer -= delta
+	melee_timer -= delta
 	if invincible_timer > 0.0:
 		invincible_timer -= delta
 		sprite.modulate.a = 0.45 if int(invincible_timer * 14.0) % 2 == 0 else 1.0
 		if invincible_timer <= 0.0:
 			sprite.modulate = Color.WHITE
+	if not dead and Input.is_action_pressed("attack") and melee_timer <= 0.0:
+		_melee_attack()
 	if not dead and Input.is_action_pressed("shoot") and shoot_timer <= 0.0 and mana >= MANA_COST:
 		_shoot()
 
@@ -181,6 +191,35 @@ func _shoot() -> void:
 	projectile.global_position = origin + direction * 26.0
 	get_parent().add_child(projectile)
 	projectile.launch(direction, PROJECTILE_SPEED)
+
+
+func _melee_attack() -> void:
+	# Golpe de cano na direção mirada (mouse) ou que a Luna está virada.
+	melee_timer = MELEE_COOLDOWN
+	var aim_x := get_global_mouse_position().x - global_position.x
+	if absf(aim_x) > 12.0:
+		facing = 1 if aim_x > 0.0 else -1
+		sprite.flip_h = facing < 0
+	_squash = -0.10
+	if is_on_floor():
+		velocity.x += float(facing) * 90.0
+	# Área na frente da Luna cobrindo a altura do corpo do zumbi
+	# (cabeça inclusa): acerta quem estiver ao alcance do cano.
+	var hit_offset := Vector2.ZERO
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		if not is_instance_valid(enemy) or enemy.get("dead"):
+			continue
+		var rel: Vector2 = enemy.global_position - global_position
+		if rel.x * float(facing) >= -14.0 and rel.x * float(facing) <= MELEE_RANGE \
+				and absf(rel.y) <= MELEE_HEIGHT:
+			enemy.take_damage(MELEE_DAMAGE, Vector2(float(facing) * 1.7, -0.25))
+			hit_offset = Vector2(rel.x * float(facing), rel.y - 88.0)
+	var swing := Node2D.new()
+	swing.set_script(MeleeSwingScript)
+	swing.position = Vector2(float(facing) * 16.0, -92.0)
+	swing.z_index = 5
+	add_child(swing)
+	swing.setup(facing, hit_offset)
 
 
 func take_damage(amount: int, from_position: Vector2) -> void:
@@ -223,11 +262,25 @@ func _update_sprite_motion(delta: float) -> void:
 	if dash_timer > 0.0:
 		stretch_x = 1.18
 		stretch_y = 0.88
-	sprite.scale = Vector2(base * stretch_x, base * stretch_y)
-	sprite.position.y = -86.0 + (1.0 - stretch_y) * 88.0
+	var bob := 0.0
 	var tilt := 0.0
-	if not is_on_floor():
+	if sprite.animation == "idle" and is_on_floor() and absf(velocity.x) <= 40.0:
+		# Respiração contínua sincronizada com o ciclo de 8 quadros:
+		# escala Y sutil, oscilação de ~1px e inclinação mínima, para
+		# a Luna parada parecer viva e não um PNG trocando de posição.
+		var phase := (float(sprite.frame) + sprite.frame_progress) / 8.0 * TAU
+		var breath := sin(phase)
+		stretch_y *= 1.0 + breath * 0.009
+		stretch_x *= 1.0 - breath * 0.004
+		bob = -breath * 0.9
+		tilt = sin(phase - 0.7) * 0.009 * float(facing)
+	elif not is_on_floor():
 		tilt = clampf(velocity.y / 2600.0, -0.16, 0.22) * float(facing)
 	elif absf(velocity.x) > 40.0:
 		tilt = 0.07 * float(facing) + sin(Time.get_ticks_msec() / 90.0) * 0.015
+	# Suaviza escala/posição/rotação: sem salto ao trocar idle<->corrida.
+	var blend := clampf(delta * 18.0, 0.0, 1.0)
+	sprite.scale = sprite.scale.lerp(Vector2(base * stretch_x, base * stretch_y), blend)
+	var target_y := -86.0 + (1.0 - stretch_y) * 88.0 + bob
+	sprite.position.y = lerpf(sprite.position.y, target_y, blend)
 	sprite.rotation = lerpf(sprite.rotation, tilt, clampf(delta * 10.0, 0.0, 1.0))
