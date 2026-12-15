@@ -93,6 +93,47 @@ const ANIMATIONS := {
 	"victory": [4, false, [15.0, 25.0, 50.0, 30.0]],
 }
 
+# Mão da frente (a que segura a pistola) em coordenadas do sprite
+# 512x448, por animação/quadro, conferida em zoom na arte do pacote.
+# A arma é ancorada aqui (não numa posição fixa), então acompanha o
+# punho no idle/walk/run/shoot/reload sem flutuar.
+const HAND_ANCHORS := {
+	"idle": [Vector2(326, 128), Vector2(324, 134), Vector2(322, 146),
+		Vector2(324, 140), Vector2(326, 132), Vector2(326, 126)],
+	"walk": [Vector2(356, 182), Vector2(338, 190), Vector2(326, 214),
+		Vector2(340, 186), Vector2(348, 182), Vector2(340, 190),
+		Vector2(328, 216), Vector2(352, 184)],
+	"run": [Vector2(334, 158), Vector2(340, 148), Vector2(350, 140),
+		Vector2(348, 146), Vector2(338, 142), Vector2(340, 148),
+		Vector2(352, 140), Vector2(356, 138)],
+	"shoot": [Vector2(312, 140), Vector2(364, 132), Vector2(318, 136),
+		Vector2(302, 190)],
+	"reload": [Vector2(272, 222), Vector2(296, 136), Vector2(298, 136),
+		Vector2(272, 222)],
+	"jump": [Vector2(305, 232), Vector2(312, 190), Vector2(340, 150),
+		Vector2(340, 145)],
+	"fall": [Vector2(335, 140), Vector2(340, 175), Vector2(350, 200),
+		Vector2(355, 220)],
+	"land": [Vector2(340, 215), Vector2(345, 215), Vector2(340, 205),
+		Vector2(330, 145)],
+	"dash": [Vector2(305, 232), Vector2(345, 180), Vector2(350, 150),
+		Vector2(355, 225)],
+	"crouch": [Vector2(340, 258), Vector2(335, 275), Vector2(330, 290),
+		Vector2(330, 295)],
+	"crouch_walk": [Vector2(335, 282), Vector2(330, 288),
+		Vector2(335, 282), Vector2(330, 288)],
+}
+# Ângulo do cano abaixado (graus abaixo da horizontal) por animação:
+# equipada sem mirar, a arma fica na mão em posição natural de porte,
+# não apontando para frente o tempo todo.
+const CARRY_ANGLE := {
+	"idle": 38.0, "walk": 64.0, "run": 28.0, "jump": 35.0,
+	"fall": 40.0, "land": 45.0, "dash": 22.0, "crouch": 48.0,
+	"crouch_walk": 52.0, "reload": 58.0,
+}
+const AIM_LIMIT_RAD := 0.96  # mira ±55° da horizontal (braço estendido)
+const AIM_HOLD_TIME := 0.65  # segura a pose de mira após atirar
+
 const BulletScript := preload("res://scripts/bullet.gd")
 const PistolScript := preload("res://scripts/pistol.gd")
 const CasingScript := preload("res://scripts/casing.gd")
@@ -148,6 +189,7 @@ var _was_on_floor := false
 var _squash := 0.0
 var _air_peak_y := 0.0
 var _shoot_anim_timer := 0.0
+var _aim_hold_timer := 0.0
 var _parry_timer := 0.0
 var _reload_pending := false
 var _dry_msg_timer := 0.0
@@ -573,6 +615,7 @@ func _update_timers(delta: float) -> void:
 	victory_timer -= delta
 	_parry_timer -= delta
 	_shoot_anim_timer -= delta
+	_aim_hold_timer -= delta
 	if invincible_timer > 0.0:
 		invincible_timer -= delta
 	combo_window_timer -= delta
@@ -613,18 +656,40 @@ func _update_timers(delta: float) -> void:
 # ---------------- armas e combate ----------------
 
 func _aim_direction() -> Vector2:
+	# Mira a partir da mão estendida, limitada a ±55° da horizontal:
+	# é o que o braço da pose shoot acompanha sem quebrar. A bala sai
+	# nessa mesma direção (cano, tracer e projétil sempre alinhados).
+	var raw: Vector2
 	if aim_override.length() > 0.01:
-		return aim_override.normalized()
-	var origin := global_position + Vector2(0, -112)
-	var to_mouse := get_global_mouse_position() - origin
-	if to_mouse.length() < 10.0:
-		return Vector2(float(facing), 0)
-	return to_mouse.normalized()
+		raw = aim_override.normalized()
+	else:
+		var origin := global_position + Vector2(float(facing) * 35.0, -122)
+		var to_mouse := get_global_mouse_position() - origin
+		if to_mouse.length() < 10.0:
+			return Vector2(float(facing), 0)
+		raw = to_mouse.normalized()
+	var side := 1.0 if raw.x >= 0.0 else -1.0
+	var ang := clampf(atan2(raw.y, absf(raw.x)),
+		-AIM_LIMIT_RAD, AIM_LIMIT_RAD)
+	return Vector2(side * cos(ang), sin(ang))
+
+
+func _sprite_point(src: Vector2) -> Vector2:
+	# Ponto da arte 512x448 -> espaço local do jogador, seguindo
+	# posição/escala/rotação/espelho atuais do sprite.
+	var rel := Vector2((src.x - 256.0) * sprite.scale.x,
+		(src.y - 224.0) * sprite.scale.y)
+	if sprite.flip_h:
+		rel.x = -rel.x
+	return sprite.position + rel.rotated(sprite.rotation)
 
 
 func _hand_anchor() -> Vector2:
-	# Punho da guarda/shoot do sprite (escala 0,47, figura ~167px).
-	return Vector2(float(facing) * 26.0, -108.0)
+	# Centro da mão da frente no quadro atual da animação.
+	var anchors: Array = HAND_ANCHORS.get(sprite.animation,
+		HAND_ANCHORS["idle"])
+	var idx := clampi(sprite.frame, 0, anchors.size() - 1)
+	return _sprite_point(anchors[idx])
 
 
 func equip_weapon(which: int) -> void:
@@ -633,6 +698,7 @@ func equip_weapon(which: int) -> void:
 	if current_weapon == which:
 		return
 	current_weapon = which
+	_aim_hold_timer = 0.0
 	_cancel_reload()
 	if which == 1:
 		var aim_x := _aim_direction().x
@@ -699,12 +765,15 @@ func try_fire() -> bool:
 	shots_fired += 1
 	last_shot_damage = PISTOL_DAMAGE
 	_shoot_anim_timer = 0.22
+	_aim_hold_timer = AIM_HOLD_TIME
 	land_timer = 0.0
 	var dir := _aim_direction()
 	facing = 1 if dir.x >= 0.0 else -1
 	sprite.flip_h = facing < 0
 	sprite.play("shoot")  # gesto de tiro do pacote
-	var muzzle := global_position + _hand_anchor() + dir * 38.0
+	sprite.frame = 1  # braço já estendido no instante do tiro
+	_update_pistol_visual()
+	var muzzle := pistol.to_global(pistol.muzzle_local())
 	var bullet := Node2D.new()
 	bullet.set_script(BulletScript)
 	bullet.global_position = muzzle
@@ -717,7 +786,7 @@ func try_fire() -> bool:
 	var casing := Node2D.new()
 	casing.set_script(CasingScript)
 	get_parent().add_child(casing)
-	casing.eject(global_position + _hand_anchor() + Vector2(0, -8), facing)
+	casing.eject(pistol.to_global(pistol.ejection_local()), facing)
 	# Recuo leve no corpo + tremida curta de câmera.
 	if is_on_floor():
 		velocity.x -= dir.x * 55.0
@@ -737,6 +806,7 @@ func start_reload() -> bool:
 			notify.emit("Sem munição de reserva!")
 		return false
 	reload_timer = RELOAD_TIME
+	_aim_hold_timer = 0.0
 	_reload_pending = true
 	sprite.play("reload")
 	return true
@@ -782,19 +852,30 @@ func _update_pistol_visual() -> void:
 		and attack_timer <= 0.0 and not blocking and not climbing \
 		and not in_water and interact_timer <= 0.0 \
 		and victory_timer <= 0.0 and stun_timer <= 0.0 \
-		and revive_timer <= 0.0
+		and revive_timer <= 0.0 and hurt_timer <= 0.0 \
+		and _parry_timer <= 0.0
 	pistol.visible = show
 	if not show:
 		return
+	# Empunhadura exatamente na mão do quadro atual (escala 1: a arma
+	# já é desenhada com ~27px, proporção de pistola de mão).
 	pistol.position = _hand_anchor()
-	var dir := _aim_direction()
-	if reload_timer > 0.0:
-		# Recarregando: cano abaixado, perto do peito.
-		dir = Vector2(float(facing) * 0.55, 0.85).normalized()
-		pistol.position = Vector2(float(facing) * 20.0, -100.0)
+	pistol.scale = Vector2.ONE
+	var dir: Vector2
+	if sprite.animation == "shoot":
+		# Mirando/atirando: braço estendido da pose shoot e cano na
+		# direção da mira (limitada a ±55°, ver _aim_direction).
+		dir = _aim_direction()
+	else:
+		# Porte natural: cano abaixado na mão, acompanhando o balanço
+		# do braço no walk/run e a guarda no idle; recarga abaixada
+		# junto ao peito, nas duas mãos da pose reload.
+		var carry := deg_to_rad(float(CARRY_ANGLE.get(
+			sprite.animation, 40.0)))
+		dir = Vector2(float(facing) * cos(carry), sin(carry))
 	pistol.rotation = dir.angle()
-	pistol.scale = Vector2(0.8, -0.8 if dir.x < 0.0 else 0.8)
-
+	if dir.x < 0.0:
+		pistol.scale.y = -1.0  # espelho: empunhadura continua para baixo
 
 func _cancel_reload() -> void:
 	if reload_timer > 0.0:
@@ -989,6 +1070,15 @@ func _update_animation(direction: float) -> void:
 	if _shoot_anim_timer > 0.0:
 		sprite.speed_scale = 1.0  # shoot do pacote já dura 0,20s
 		_set_anim("shoot")
+		return
+	if current_weapon == 1 and is_on_floor() and absf(direction) <= 0.01 \
+			and absf(velocity.x) <= 60.0 and reload_timer <= 0.0 \
+			and (_aim_hold_timer > 0.0 or Input.is_action_pressed("attack")):
+		# Segura a pose de mira (braço estendido) um instante após
+		# atirar / com o clique segurado, cano seguindo o mouse.
+		_set_anim("shoot")
+		sprite.frame = 1
+		sprite.speed_scale = 0.0
 		return
 	if reload_timer > 0.0:
 		sprite.speed_scale = 0.42  # anim de 0,5s esticada p/ 1,2s

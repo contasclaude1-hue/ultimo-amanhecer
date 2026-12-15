@@ -76,9 +76,9 @@ func _resolve_hit(collider: Object, normal: Vector2) -> void:
 
 func _draw() -> void:
 	# Tracer: rastro luminoso atrás da ponta (+x local = direção).
-	draw_line(Vector2(-58, 0), Vector2(2, 0), Color(1.0, 0.62, 0.15, 0.28), 5.0)
-	draw_line(Vector2(-44, 0), Vector2(3, 0), Color(1.0, 0.8, 0.3, 0.75), 2.6)
-	draw_line(Vector2(-26, 0), Vector2(4, 0), Color(1.0, 0.96, 0.8, 1.0), 1.4)
+	draw_line(Vector2(-36, 0), Vector2(2, 0), Color(1.0, 0.62, 0.15, 0.28), 4.0)
+	draw_line(Vector2(-28, 0), Vector2(3, 0), Color(1.0, 0.8, 0.3, 0.75), 2.2)
+	draw_line(Vector2(-17, 0), Vector2(4, 0), Color(1.0, 0.96, 0.8, 1.0), 1.3)
 	draw_circle(Vector2(4, 0), 2.6, Color(1, 1, 1))
 
 

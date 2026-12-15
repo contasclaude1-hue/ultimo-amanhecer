@@ -54,9 +54,9 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	# Latão com base mais escura.
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(-2.5, -5), Vector2(2.5, -5), Vector2(2.5, 5),
-		Vector2(-2.5, 5)]), Color(0.88, 0.64, 0.24))
+		Vector2(-1.6, -3.2), Vector2(1.6, -3.2), Vector2(1.6, 3.2),
+		Vector2(-1.6, 3.2)]), Color(0.88, 0.64, 0.24))
 	draw_colored_polygon(PackedVector2Array([
-		Vector2(-2.5, 3), Vector2(2.5, 3), Vector2(2.5, 5),
-		Vector2(-2.5, 5)]), Color(0.62, 0.42, 0.16))
-	draw_line(Vector2(-1, -5), Vector2(-1, 5), Color(1.0, 0.85, 0.45), 1.2)
+		Vector2(-1.6, 1.8), Vector2(1.6, 1.8), Vector2(1.6, 3.2),
+		Vector2(-1.6, 3.2)]), Color(0.62, 0.42, 0.16))
+	draw_line(Vector2(-0.6, -3.2), Vector2(-0.6, 3.2), Color(1.0, 0.85, 0.45), 1.2)

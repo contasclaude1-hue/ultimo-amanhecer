@@ -29,7 +29,7 @@ para todas as animações na fase de teste.
   para sair
 - **Na água** (piscina no buraco do chão, x1300-1450, placa "Água") —
   A/D nada, W/↑ sobe, S/↓ mergulha, Espaço perto da superfície sai pulando
-- **Mouse** — mirar (a pistola aponta para o mouse)
+- **Mouse** — mirar (pistola na mão, mira limitada a ±55° da horizontal)
 - **Desarmada: clique esquerdo** — combo soco → soco → chute
 - **1** — desarmada · **2** — pistola (depois de desbloquear no baú)
 - **Com pistola: clique esquerdo** — atirar mirando no mouse
@@ -71,8 +71,10 @@ Carregadas por tabela no código (`scripts/player.gd`), skin única.
   reage ao dano, atordoa com parry; hitbox cobre cabeça→pés. 4 na fase.
 - HUD: vida, essência, painel da arma/munição (inferior direito),
   mensagens temporárias e instruções completas em 2 linhas. Sem mana.
-- Pistola desenhada por código (`scripts/pistol.gd`), ancorada na mão
-  e rotacionada para a mira; bala com varredura anti-túnel, tracer,
+- Pistola desenhada por código (`scripts/pistol.gd`) em tamanho de
+  mão (~25px), empunhadura ancorada na mão por quadro da animação,
+  cano abaixado no porte e pose de braço estendido ao mirar/atirar;
+  bala com varredura anti-túnel, tracer,
   muzzle flash, fumaça, cápsula ejetada com quique e impacto
   faísca/poeira (`scripts/bullet.gd`, `scripts/casing.gd`).
 

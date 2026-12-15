@@ -263,3 +263,36 @@
   ChatGPT) e a mão da guarda nem sempre encosta perfeito no punho em
   ângulos extremos de mira; sem som (clique seco é visual/mensagem);
   uma única arma por enquanto; cenário continua de formas simples.
+
+## 15/12/2026 — Correção visual da pistola (feedback do Maycon)
+
+- Maycon rejeitou o visual anterior ("arma quase do tamanho do
+  personagem, arma voando"): a pistola tinha ~48px na tela e âncora
+  fixa ~20px abaixo do punho.
+- Pistola redesenhada em proporção de mão: ~25px de comprimento
+  (Luna ~167px, ~15% da altura), escala 1, mais fina; ícones de
+  HUD/baú ~33-36px. Tracer e cápsula reduzidos na mesma proporção.
+- Empunhadura ancorada na mão da frente por animação/quadro
+  (`HAND_ANCHORS` em `scripts/player.gd`, coordenadas da arte
+  512x448 conferidas em zoom, seguindo escala/rotação/espelho do
+  sprite): idle/walk/run/shoot/reload/jump/fall/land/dash/crouch.
+  Punho/dedos desenhados sobre a empunhadura cobrem a mão aberta da
+  pose shoot — sem flutuar, sem terceira mão.
+- Porte natural: equipada sem mirar, cano abaixado na mão (idle 38°,
+  walk 64° acompanhando o balanço, run 28°, recarga 58° junto ao
+  peito). Mirando/atirando, pose shoot de braço estendido segurada
+  0,65s após o tiro (ou com clique segurado), mira limitada a ±55°
+  da horizontal — bala, cano, flash, tracer e cápsula saem da boca
+  do cano/janela de ejeção na nova posição.
+- Conferência visual em zoom (10 poses): goal
+  files/conferencia-arma-na-mao.png. Vídeo 60fps (636 quadros, 10,6s:
+  baú/equipar, andar/correr equipada, mirar e matar zumbi, recarregar,
+  tiro para a esquerda): goal files/prova-arma-corrigida.mp4.
+- Testes: `test_armas` ALL PASS (novos checks de escala/comprimento/
+  âncora na mão/mira ±55°), `test_combo` ALL PASS, cena principal
+  300 frames sem erros.
+- Build somente Windows:
+  `ultimo-amanhecer-armas-corrigida-windows.zip`.
+- Limitações honestas: pistola e punho são desenho por código sobre o
+  sprite (não arte do ChatGPT); em ângulos extremos da mira o punho
+  desenhado é uma aproximação; sem som, como antes.

@@ -76,6 +76,20 @@ func _ready() -> void:
 	check(main.toast_label.text == "Pistola desbloqueada!",
 		"mensagem de desbloqueio (%s)" % main.toast_label.text)
 	check(player.pistol.visible, "pistola visivel na mao")
+	# Correção visual 15/12: pistola de mão (~27px, não um canhão),
+	# empunhadura ancorada na mão do quadro atual, mira limitada.
+	check(player.pistol.scale == Vector2.ONE,
+		"pistola em escala 1 (%s)" % str(player.pistol.scale))
+	check(player.pistol.LENGTH_PX >= 22.0 and player.pistol.LENGTH_PX <= 28.0,
+		"comprimento de pistola de mao (%.0fpx)" % player.pistol.LENGTH_PX)
+	check(player.pistol.position.distance_to(player._hand_anchor()) < 2.0,
+		"empunhadura na mao (%s vs %s)" % [str(player.pistol.position),
+			str(player._hand_anchor())])
+	player.aim_override = Vector2(0.15, -1.0)  # mira quase vertical
+	var clamped: Vector2 = player._aim_direction()
+	check(absf(clamped.angle()) <= deg_to_rad(56.0),
+		"mira limitada a +-55 graus (%.0f)" % rad_to_deg(clamped.angle()))
+	player.aim_override = Vector2.ZERO
 	check(main.weapon_label.text == "Pistola  12 / 24",
 		"HUD municao 12 / 24 (%s)" % main.weapon_label.text)
 

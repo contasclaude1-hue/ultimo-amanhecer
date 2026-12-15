@@ -260,8 +260,8 @@ func _make_chest(kind: String, pos: Vector2, body_color: Color,
 		var icon := Node2D.new()
 		icon.set_script(PistolScript)
 		icon.show_fingers = false
-		icon.position = Vector2(-16, -74)
-		icon.scale = Vector2.ONE * 0.85
+		icon.position = Vector2(-14, -72)
+		icon.scale = Vector2.ONE * 1.3  # ícone ~33px, legível sem exagero
 		node.add_child(icon)
 		icon_node = icon
 		_sign("Baú de arma", pos + Vector2(-44, -122))
@@ -350,8 +350,8 @@ func _build_hud() -> void:
 	weapon_icon = Node2D.new()
 	weapon_icon.set_script(PistolScript)
 	weapon_icon.show_fingers = false
-	weapon_icon.position = Vector2(978, 662)
-	weapon_icon.scale = Vector2.ONE * 0.9
+	weapon_icon.position = Vector2(972, 664)
+	weapon_icon.scale = Vector2.ONE * 1.45  # ícone ~36px no painel
 	hud.add_child(weapon_icon)
 	weapon_label = Label.new()
 	weapon_label.position = Vector2(1040, 632)

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/capture_arma_corrigida.gd" id="1"]
+
+[node name="CaptureArmaCorrigida" type="Node"]
+script = ExtResource("1")
