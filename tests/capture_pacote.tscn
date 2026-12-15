@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://capturepacote1"]
+
+[ext_resource type="Script" path="res://tests/capture_pacote.gd" id="1"]
+
+[node name="CapturePacote" type="Node"]
+script = ExtResource("1")

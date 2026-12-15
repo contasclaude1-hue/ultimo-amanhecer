@@ -14,8 +14,8 @@ position = Vector2(0, -42)
 shape = SubResource("Capsule_1")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -86)
-scale = Vector2(0.55, 0.55)
+position = Vector2(0, -84)
+scale = Vector2(0.47, 0.47)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(0, -90)

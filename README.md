@@ -1,18 +1,17 @@
-# O Último Amanhecer — Protótipo de rig (P0)
+# O Último Amanhecer — Luna nova do ChatGPT
 
-> **P0 (15/12/2026):** ficha-mestra da Luna (skin do combate) + rig
-> cutout articulado (`scripts/luna_visual.gd`, partes em
-> `assets/modelo/partes/`) assumindo **idle/walk/run** para aprovação
-> visual. As outras 22 animações continuam nos sprites do rework.
-> Detalhes e medidas em `docs/progresso-do-jogo.md`.
+> **15/12/2026:** a Luna foi refeita do zero pelo ChatGPT (ficha-mestra
+> nova) e o pacote completo dele foi auditado e integrado: **25
+> animações** (120 sprites 512×448, timings do `animacoes.json` dele).
+> Os sprites antigos e o rig cutout rejeitado foram removidos.
+> Detalhes, auditoria e limitações em `docs/progresso-do-jogo.md`.
 
 Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
-atravessa as ruínas de uma cidade pós-apocalíptica. Esta versão integra o
-rework total de animações: **25 animações** (640 quadros) com mecânicas
-jogáveis para todas elas na fase de teste.
+atravessa as ruínas de uma cidade pós-apocalíptica, com mecânicas jogáveis
+para todas as animações na fase de teste.
 
 ## Como jogar
-- **Windows:** baixe o ZIP do rework, extraia e dê dois cliques em
+- **Windows:** baixe o ZIP da Luna nova, extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.

@@ -62,40 +62,39 @@ const ATTACK_IMPACT_TIME := 0.18
 const COMBO_WINDOW := 0.55
 const MELEE_HEIGHT := 118.0
 
-# Tabela de animações: nome -> [quadros, fps, loop].
-# charge/block são one-shot no SpriteFrames e o código repete só o
-# trecho de sustentação (charge 18-29, block 16-29) via
-# animation_finished. Idle guarda SF6: 60q/60fps, sem squash/pulso.
+# Tabela de animações do pacote da Luna feito pelo ChatGPT (15/12/2026):
+# nome -> [quadros, loop, duração de cada pose em quadros de render a 60fps].
+# charge/block/crouch são one-shot e o código repete o trecho de
+# sustentação (poses 2-3) enquanto a tecla estiver segurada.
 const ANIMATIONS := {
-	"idle": [60, 60.0, true],
-	"run": [30, 60.0, true],
-	"walk": [28, 30.0, true],
-	"jump": [16, 30.0, false],
-	"fall": [16, 30.0, true],
-	"land": [16, 30.0, false],
-	"dash": [16, 40.0, false],
-	"crouch": [12, 12.0, true],
-	"crouch_walk": [24, 24.0, true],
-	"climb": [24, 24.0, true],
-	"swim": [24, 24.0, true],
-	"punch": [30, 60.0, false],
-	"kick": [30, 60.0, false],
-	"cast": [24, 60.0, false],
-	"shoot": [24, 60.0, false],
-	"charge": [30, 60.0, false],
-	"reload": [30, 60.0, false],
-	"block": [30, 60.0, false],
-	"parry": [18, 60.0, false],
-	"hurt": [16, 30.0, false],
-	"stun": [28, 30.0, true],
-	"death": [30, 30.0, false],
-	"revive": [30, 30.0, false],
-	"interact": [24, 30.0, false],
-	"victory": [30, 30.0, true],
+	"idle": [6, true, [10.0, 10.0, 10.0, 10.0, 10.0, 10.0]],
+	"walk": [8, true, [7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 7.0]],
+	"run": [8, true, [4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]],
+	"jump": [4, false, [4.0, 7.0, 9.0, 12.0]],
+	"fall": [4, false, [5.0, 7.0, 9.0, 11.0]],
+	"land": [4, false, [4.0, 5.0, 6.0, 6.0]],
+	"dash": [4, false, [4.0, 5.0, 8.0, 7.0]],
+	"crouch": [4, false, [4.0, 5.0, 10.0, 11.0]],
+	"crouch_walk": [4, true, [15.0, 15.0, 15.0, 15.0]],
+	"climb": [4, true, [15.0, 15.0, 15.0, 15.0]],
+	"swim": [4, true, [15.0, 15.0, 15.0, 15.0]],
+	"punch": [6, false, [5.0, 5.0, 3.0, 3.0, 6.0, 8.0]],
+	"kick": [6, false, [5.0, 5.0, 5.0, 3.0, 5.0, 7.0]],
+	"cast": [4, false, [3.0, 3.0, 3.0, 3.0]],
+	"shoot": [4, false, [3.0, 3.0, 3.0, 3.0]],
+	"charge": [4, false, [9.0, 9.0, 21.0, 21.0]],
+	"reload": [4, false, [6.0, 7.0, 10.0, 7.0]],
+	"block": [4, false, [4.0, 5.0, 10.0, 11.0]],
+	"parry": [4, false, [3.0, 4.0, 4.0, 7.0]],
+	"hurt": [4, false, [3.0, 8.0, 10.0, 11.0]],
+	"stun": [4, true, [14.0, 14.0, 14.0, 14.0]],
+	"death": [4, false, [9.0, 12.0, 15.0, 24.0]],
+	"revive": [4, false, [10.0, 15.0, 17.0, 18.0]],
+	"interact": [4, false, [9.0, 12.0, 15.0, 12.0]],
+	"victory": [4, false, [15.0, 25.0, 50.0, 30.0]],
 }
 
 const ProjectileScript := preload("res://scripts/projectile.gd")
-const LunaVisualScript := preload("res://scripts/luna_visual.gd")
 
 var health := MAX_HEALTH
 var mana := MAX_MANA
@@ -161,7 +160,6 @@ var _can_cut_jump := false
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 
 var _capsule: CapsuleShape2D
-var rig: Node2D  # LunaVisual (rig cutout P0: idle/walk/run)
 var _stars: CPUParticles2D
 var _charge_particles: CPUParticles2D
 
@@ -175,10 +173,6 @@ func _ready() -> void:
 	collision_shape.shape = _capsule
 	_build_sprite_frames()
 	_build_particles()
-	rig = Node2D.new()
-	rig.name = "LunaVisual"
-	rig.set_script(LunaVisualScript)
-	add_child(rig)
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.play("idle")
 	_air_peak_y = global_position.y
@@ -190,11 +184,13 @@ func _build_sprite_frames() -> void:
 	for anim_name in ANIMATIONS:
 		var spec: Array = ANIMATIONS[anim_name]
 		frames.add_animation(anim_name)
-		frames.set_animation_speed(anim_name, float(spec[1]))
-		frames.set_animation_loop(anim_name, bool(spec[2]))
+		frames.set_animation_speed(anim_name, 60.0)
+		frames.set_animation_loop(anim_name, bool(spec[1]))
+		var holds: Array = spec[2]
 		for i in int(spec[0]):
 			frames.add_frame(anim_name,
-				load("res://assets/sprites/luna_%s_%d.png" % [anim_name, i]))
+				load("res://assets/sprites/luna_%s_%d.png" % [anim_name, i]),
+				float(holds[i]))
 	sprite.sprite_frames = frames
 
 
@@ -239,10 +235,13 @@ func _on_animation_finished() -> void:
 	# Sustentação: repete só o trecho final enquanto segura a tecla.
 	if sprite.animation == "charge" and charging:
 		sprite.play("charge")
-		sprite.frame = 18
+		sprite.frame = 2
 	elif sprite.animation == "block" and blocking:
 		sprite.play("block")
-		sprite.frame = 16
+		sprite.frame = 2
+	elif sprite.animation == "crouch" and crouching:
+		sprite.play("crouch")
+		sprite.frame = 2
 
 
 func _control_locked() -> bool:
@@ -295,14 +294,6 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_handle_landing(fall_speed)
 	_update_animation(direction)
-	# Rig cutout assume idle/walk/run; demais animações no sprite antigo.
-	var rig_state := String(sprite.animation)
-	var rig_active := rig_state in ["idle", "walk", "run"]
-	rig.visible = rig_active
-	sprite.visible = not rig_active
-	if rig_active:
-		rig.set_facing(facing)
-		rig.update_rig(delta, rig_state, absf(velocity.x))
 	_update_sprite_motion(delta)
 	_update_modulate()
 	_stars.emitting = stun_timer > 0.0
@@ -862,7 +853,7 @@ func respawn(at_position: Vector2) -> void:
 	stun_timer = 0.0
 	hurt_timer = 0.0
 	land_timer = 0.0
-	revive_timer = 1.0  # revive (30q/30fps) antes de devolver o controle
+	revive_timer = 1.0  # revive do pacote dura 1,0s
 	invincible_timer = 1.3
 	sprite.modulate = Color.WHITE
 	sprite.play("revive")
@@ -893,14 +884,14 @@ func _update_animation(direction: float) -> void:
 		_set_anim("hurt")
 		return
 	if casting:
-		sprite.speed_scale = 2.0  # cast curto: 24q em 0,20s
+		sprite.speed_scale = 1.0  # cast do pacote já dura 0,20s
 		_set_anim("cast")
 		return
 	if charging:
 		_set_anim("charge")
 		return
 	if _shoot_anim_timer > 0.0:
-		sprite.speed_scale = 1.4
+		sprite.speed_scale = 1.0  # shoot do pacote já dura 0,20s
 		_set_anim("shoot")
 		return
 	if reload_timer > 0.0:
@@ -962,32 +953,28 @@ func _update_modulate() -> void:
 			and hurt_timer <= 0.0:
 		color.a = 0.45 if int(invincible_timer * 14.0) % 2 == 0 else 1.0
 	sprite.modulate = color
-	if rig != null:
-		rig.modulate = color
 
 
 func _update_sprite_motion(delta: float) -> void:
 	_squash = move_toward(_squash, 0.0, delta * 1.6)
-	var base := 0.55
+	var base := 0.47  # célula 512x448 do pacote; figura ~167px
 	var stretch_x := 1.0 + _squash * 0.9
 	var stretch_y := 1.0 - _squash
 	if dash_timer > 0.0:
 		stretch_x = 1.18
 		stretch_y = 0.88
 	var tilt := 0.0
-	var target_y := -86.0
+	var target_y := -84.0  # pivô (256,400): pés na origem
 	var idle_still := sprite.animation == "idle" and is_on_floor() \
 		and absf(velocity.x) <= 40.0
 	if idle_still:
-		# Idle guarda SF6: nenhum squash/pulso/micro-movimento por
-		# código; bounce e follow-through estão nos quadros.
+		# Idle em guarda: nenhum squash/pulso/micro-movimento por
+		# código; bounce de peso está nas poses do pacote.
 		_squash = 0.0
 		stretch_x = 1.0
 		stretch_y = 1.0
 	elif sprite.animation == "fall":
-		# Pose horizontal com base em y≈301-306 na célula: compensa
-		# +9px para não parecer flutuando, inclinação leve.
-		target_y = -77.0
+		target_y = -84.0
 		tilt = clampf(velocity.y / 3200.0, 0.0, 0.18) * float(facing)
 	elif in_water:
 		target_y = -80.0
@@ -1003,7 +990,7 @@ func _update_sprite_motion(delta: float) -> void:
 	var blend := clampf(delta * 18.0, 0.0, 1.0)
 	sprite.scale = sprite.scale.lerp(Vector2(base * stretch_x, base * stretch_y), blend)
 	sprite.position.y = lerpf(sprite.position.y,
-		target_y + (1.0 - stretch_y) * 88.0, blend)
+		target_y + (1.0 - stretch_y) * 84.0, blend)
 	sprite.rotation = lerpf(sprite.rotation, tilt, clampf(delta * 10.0, 0.0, 1.0))
 
 

@@ -1,5 +1,5 @@
 extends Node
-## Rework total de animações da Luna: 25 animações + todas as mecânicas
+## Pacote da Luna do ChatGPT (15/12/2026): 25 animações + todas as mecânicas
 ## (walk, jump/fall/land, dash, crouch, climb, swim, cast/shoot/charge,
 ## reload, block/parry, hurt, stun, death/revive, interact, victory)
 ## e regressões (combo sem mana, tiro na cabeça).
@@ -10,19 +10,7 @@ var sprite: AnimatedSprite2D
 var main: Node2D
 
 const EXPECTED := {
-	"idle": [60, 60.0, true], "run": [30, 60.0, true],
-	"walk": [28, 30.0, true], "jump": [16, 30.0, false],
-	"fall": [16, 30.0, true], "land": [16, 30.0, false],
-	"dash": [16, 40.0, false], "crouch": [12, 12.0, true],
-	"crouch_walk": [24, 24.0, true], "climb": [24, 24.0, true],
-	"swim": [24, 24.0, true], "punch": [30, 60.0, false],
-	"kick": [30, 60.0, false], "cast": [24, 60.0, false],
-	"shoot": [24, 60.0, false], "charge": [30, 60.0, false],
-	"reload": [30, 60.0, false], "block": [30, 60.0, false],
-	"parry": [18, 60.0, false], "hurt": [16, 30.0, false],
-	"stun": [28, 30.0, true], "death": [30, 30.0, false],
-	"revive": [30, 30.0, false], "interact": [24, 30.0, false],
-	"victory": [30, 30.0, true],
+	"idle": [6, 60.0, true], "walk": [8, 60.0, true], "run": [8, 60.0, true], "jump": [4, 60.0, false], "fall": [4, 60.0, false], "land": [4, 60.0, false], "dash": [4, 60.0, false], "crouch": [4, 60.0, false], "crouch_walk": [4, 60.0, true], "climb": [4, 60.0, true], "swim": [4, 60.0, true], "punch": [6, 60.0, false], "kick": [6, 60.0, false], "cast": [4, 60.0, false], "shoot": [4, 60.0, false], "charge": [4, 60.0, false], "reload": [4, 60.0, false], "block": [4, 60.0, false], "parry": [4, 60.0, false], "hurt": [4, 60.0, false], "stun": [4, 60.0, true], "death": [4, 60.0, false], "revive": [4, 60.0, false], "interact": [4, 60.0, false], "victory": [4, 60.0, false],
 }
 
 
@@ -112,7 +100,7 @@ func _test_animations() -> void:
 	for anim_name in EXPECTED:
 		sprite.speed_scale = 1.0
 		sprite.play(anim_name)
-		await frames(10)
+		await frames(20)
 		if sprite.frame == 0 and sprite.is_playing():
 			advance_ok = false
 			print("  nao avancou: ", anim_name)

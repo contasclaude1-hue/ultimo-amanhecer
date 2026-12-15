@@ -1,0 +1,584 @@
+{
+  "title": "Luna - protótipo completo para validação",
+  "version": "3.0-arte-prototipo",
+  "status": "25 estados-chave gerados; não integrado, não final",
+  "canvas_px": [
+    512,
+    448
+  ],
+  "reference_pivot_texture_px": [
+    256,
+    400
+  ],
+  "recommended_visual_scale": 0.5,
+  "render_fps": 60,
+  "animations": {
+    "idle": {
+      "count": 6,
+      "render_frames_per_pose": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "duration_seconds": 1.0,
+      "mode": "loop",
+      "description": "Guarda; 6 posições de transferência de peso.",
+      "files": [
+        "sprites/luna_idle_00.png",
+        "sprites/luna_idle_01.png",
+        "sprites/luna_idle_02.png",
+        "sprites/luna_idle_03.png",
+        "sprites/luna_idle_04.png",
+        "sprites/luna_idle_05.png"
+      ]
+    },
+    "walk": {
+      "count": 8,
+      "render_frames_per_pose": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "duration_seconds": 0.9333333333333333,
+      "mode": "loop",
+      "description": "140 px/s; contato, descida, passagem, subida por perna.",
+      "files": [
+        "sprites/luna_walk_00.png",
+        "sprites/luna_walk_01.png",
+        "sprites/luna_walk_02.png",
+        "sprites/luna_walk_03.png",
+        "sprites/luna_walk_04.png",
+        "sprites/luna_walk_05.png",
+        "sprites/luna_walk_06.png",
+        "sprites/luna_walk_07.png"
+      ],
+      "speed_px_s": 140
+    },
+    "run": {
+      "count": 8,
+      "render_frames_per_pose": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "duration_seconds": 0.5333333333333333,
+      "mode": "loop",
+      "description": "340 px/s; contato, compressão, impulso, voo alternados.",
+      "files": [
+        "sprites/luna_run_00.png",
+        "sprites/luna_run_01.png",
+        "sprites/luna_run_02.png",
+        "sprites/luna_run_03.png",
+        "sprites/luna_run_04.png",
+        "sprites/luna_run_05.png",
+        "sprites/luna_run_06.png",
+        "sprites/luna_run_07.png"
+      ],
+      "speed_px_s": 340
+    },
+    "jump": {
+      "count": 4,
+      "render_frames_per_pose": [
+        4,
+        7,
+        9,
+        12
+      ],
+      "duration_seconds": 0.5333333333333333,
+      "mode": "one_shot_hold",
+      "description": "Compressão, impulso, subida, ápice; não atrasar o input.",
+      "files": [
+        "sprites/luna_jump_00.png",
+        "sprites/luna_jump_01.png",
+        "sprites/luna_jump_02.png",
+        "sprites/luna_jump_03.png"
+      ]
+    },
+    "fall": {
+      "count": 4,
+      "render_frames_per_pose": [
+        5,
+        7,
+        9,
+        11
+      ],
+      "duration_seconds": 0.5333333333333333,
+      "mode": "one_shot_hold",
+      "description": "Ápice, queda, pernas abaixo, preparo de pouso; seleção por velocidade vertical preferível.",
+      "files": [
+        "sprites/luna_fall_00.png",
+        "sprites/luna_fall_01.png",
+        "sprites/luna_fall_02.png",
+        "sprites/luna_fall_03.png"
+      ]
+    },
+    "land": {
+      "count": 4,
+      "render_frames_per_pose": [
+        4,
+        5,
+        6,
+        6
+      ],
+      "duration_seconds": 0.35,
+      "mode": "one_shot",
+      "description": "Contato, compressão, recuperação, guarda; não bloquear input.",
+      "files": [
+        "sprites/luna_land_00.png",
+        "sprites/luna_land_01.png",
+        "sprites/luna_land_02.png",
+        "sprites/luna_land_03.png"
+      ]
+    },
+    "dash": {
+      "count": 4,
+      "render_frames_per_pose": [
+        4,
+        5,
+        8,
+        7
+      ],
+      "duration_seconds": 0.4,
+      "mode": "one_shot",
+      "description": "Preparação, avanço, voo, freio; preservar duração/cancelamentos da física.",
+      "files": [
+        "sprites/luna_dash_00.png",
+        "sprites/luna_dash_01.png",
+        "sprites/luna_dash_02.png",
+        "sprites/luna_dash_03.png"
+      ]
+    },
+    "crouch": {
+      "count": 4,
+      "render_frames_per_pose": [
+        4,
+        5,
+        10,
+        11
+      ],
+      "duration_seconds": 0.5,
+      "mode": "entry_hold",
+      "description": "Entrada nas poses 0–1, sustentação 2–3 enquanto agachada.",
+      "files": [
+        "sprites/luna_crouch_00.png",
+        "sprites/luna_crouch_01.png",
+        "sprites/luna_crouch_02.png",
+        "sprites/luna_crouch_03.png"
+      ],
+      "hold_indices": [
+        2,
+        3
+      ]
+    },
+    "crouch_walk": {
+      "count": 4,
+      "render_frames_per_pose": [
+        15,
+        15,
+        15,
+        15
+      ],
+      "duration_seconds": 1.0,
+      "mode": "loop",
+      "description": "Dois apoios e passagens; manter altura da cápsula agachada.",
+      "files": [
+        "sprites/luna_crouch_walk_00.png",
+        "sprites/luna_crouch_walk_01.png",
+        "sprites/luna_crouch_walk_02.png",
+        "sprites/luna_crouch_walk_03.png"
+      ]
+    },
+    "climb": {
+      "count": 4,
+      "render_frames_per_pose": [
+        15,
+        15,
+        15,
+        15
+      ],
+      "duration_seconds": 1.0,
+      "mode": "loop",
+      "description": "Mão/pé alternados; exigir contato no degrau.",
+      "files": [
+        "sprites/luna_climb_00.png",
+        "sprites/luna_climb_01.png",
+        "sprites/luna_climb_02.png",
+        "sprites/luna_climb_03.png"
+      ]
+    },
+    "swim": {
+      "count": 4,
+      "render_frames_per_pose": [
+        15,
+        15,
+        15,
+        15
+      ],
+      "duration_seconds": 1.0,
+      "mode": "loop",
+      "description": "Alcance, puxada, recuperação e nova braçada; corrigir fase.",
+      "files": [
+        "sprites/luna_swim_00.png",
+        "sprites/luna_swim_01.png",
+        "sprites/luna_swim_02.png",
+        "sprites/luna_swim_03.png"
+      ]
+    },
+    "punch": {
+      "count": 6,
+      "render_frames_per_pose": [
+        5,
+        5,
+        3,
+        3,
+        6,
+        8
+      ],
+      "duration_seconds": 0.5,
+      "mode": "one_shot",
+      "description": "Golpe de 0,5 s; impacto visual na pose 3; adaptar ao evento real.",
+      "files": [
+        "sprites/luna_punch_00.png",
+        "sprites/luna_punch_01.png",
+        "sprites/luna_punch_02.png",
+        "sprites/luna_punch_03.png",
+        "sprites/luna_punch_04.png",
+        "sprites/luna_punch_05.png"
+      ]
+    },
+    "kick": {
+      "count": 6,
+      "render_frames_per_pose": [
+        5,
+        5,
+        5,
+        3,
+        5,
+        7
+      ],
+      "duration_seconds": 0.5,
+      "mode": "one_shot",
+      "description": "Golpe de 0,5 s; impacto visual na pose 3; preservar combo.",
+      "files": [
+        "sprites/luna_kick_00.png",
+        "sprites/luna_kick_01.png",
+        "sprites/luna_kick_02.png",
+        "sprites/luna_kick_03.png",
+        "sprites/luna_kick_04.png",
+        "sprites/luna_kick_05.png"
+      ]
+    },
+    "cast": {
+      "count": 4,
+      "render_frames_per_pose": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "duration_seconds": 0.2,
+      "mode": "one_shot",
+      "description": "Preparação do disparo curto, 0,2 s; energia externa.",
+      "files": [
+        "sprites/luna_cast_00.png",
+        "sprites/luna_cast_01.png",
+        "sprites/luna_cast_02.png",
+        "sprites/luna_cast_03.png"
+      ]
+    },
+    "shoot": {
+      "count": 4,
+      "render_frames_per_pose": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "duration_seconds": 0.2,
+      "mode": "one_shot",
+      "description": "Palma e recuo, 0,2 s; emissão no evento real, pose 1 candidata.",
+      "files": [
+        "sprites/luna_shoot_00.png",
+        "sprites/luna_shoot_01.png",
+        "sprites/luna_shoot_02.png",
+        "sprites/luna_shoot_03.png"
+      ]
+    },
+    "charge": {
+      "count": 4,
+      "render_frames_per_pose": [
+        9,
+        9,
+        21,
+        21
+      ],
+      "duration_seconds": 1.0,
+      "mode": "entry_hold",
+      "description": "Entrada 0–1, sustentação 2–3 ligada à carga real; até 1 s conforme lógica atual.",
+      "files": [
+        "sprites/luna_charge_00.png",
+        "sprites/luna_charge_01.png",
+        "sprites/luna_charge_02.png",
+        "sprites/luna_charge_03.png"
+      ],
+      "hold_indices": [
+        2,
+        3
+      ]
+    },
+    "reload": {
+      "count": 4,
+      "render_frames_per_pose": [
+        6,
+        7,
+        10,
+        7
+      ],
+      "duration_seconds": 0.5,
+      "mode": "one_shot",
+      "description": "Recapturar mana, 0,5 s; efeito separado; lógica permanece.",
+      "files": [
+        "sprites/luna_reload_00.png",
+        "sprites/luna_reload_01.png",
+        "sprites/luna_reload_02.png",
+        "sprites/luna_reload_03.png"
+      ]
+    },
+    "block": {
+      "count": 4,
+      "render_frames_per_pose": [
+        4,
+        5,
+        10,
+        11
+      ],
+      "duration_seconds": 0.5,
+      "mode": "entry_hold",
+      "description": "Entrada 0–1, sustentação defensiva 2–3; escudo separado ligado ao estado.",
+      "files": [
+        "sprites/luna_block_00.png",
+        "sprites/luna_block_01.png",
+        "sprites/luna_block_02.png",
+        "sprites/luna_block_03.png"
+      ],
+      "hold_indices": [
+        2,
+        3
+      ]
+    },
+    "parry": {
+      "count": 4,
+      "render_frames_per_pose": [
+        3,
+        4,
+        4,
+        7
+      ],
+      "duration_seconds": 0.3,
+      "mode": "one_shot",
+      "description": "0,3 s; pose 2 desvia; sucesso visual só quando confirmado pelo jogo.",
+      "files": [
+        "sprites/luna_parry_00.png",
+        "sprites/luna_parry_01.png",
+        "sprites/luna_parry_02.png",
+        "sprites/luna_parry_03.png"
+      ]
+    },
+    "hurt": {
+      "count": 4,
+      "render_frames_per_pose": [
+        3,
+        8,
+        10,
+        11
+      ],
+      "duration_seconds": 0.5333333333333333,
+      "mode": "one_shot",
+      "description": "Recuo e retorno; não bloquear a movimentação existente.",
+      "files": [
+        "sprites/luna_hurt_00.png",
+        "sprites/luna_hurt_01.png",
+        "sprites/luna_hurt_02.png",
+        "sprites/luna_hurt_03.png"
+      ]
+    },
+    "stun": {
+      "count": 4,
+      "render_frames_per_pose": [
+        14,
+        14,
+        14,
+        14
+      ],
+      "duration_seconds": 0.9333333333333333,
+      "mode": "loop",
+      "description": "Postura abatida e desequilíbrio; estrelas externas.",
+      "files": [
+        "sprites/luna_stun_00.png",
+        "sprites/luna_stun_01.png",
+        "sprites/luna_stun_02.png",
+        "sprites/luna_stun_03.png"
+      ]
+    },
+    "death": {
+      "count": 4,
+      "render_frames_per_pose": [
+        9,
+        12,
+        15,
+        24
+      ],
+      "duration_seconds": 1.0,
+      "mode": "one_shot_hold",
+      "description": "Colapso e queda; sustentar última pose até respawn.",
+      "files": [
+        "sprites/luna_death_00.png",
+        "sprites/luna_death_01.png",
+        "sprites/luna_death_02.png",
+        "sprites/luna_death_03.png"
+      ]
+    },
+    "revive": {
+      "count": 4,
+      "render_frames_per_pose": [
+        10,
+        15,
+        17,
+        18
+      ],
+      "duration_seconds": 1.0,
+      "mode": "one_shot",
+      "description": "Erguer-se e retornar à guarda.",
+      "files": [
+        "sprites/luna_revive_00.png",
+        "sprites/luna_revive_01.png",
+        "sprites/luna_revive_02.png",
+        "sprites/luna_revive_03.png"
+      ]
+    },
+    "interact": {
+      "count": 4,
+      "render_frames_per_pose": [
+        9,
+        12,
+        15,
+        12
+      ],
+      "duration_seconds": 0.8,
+      "mode": "one_shot",
+      "description": "Alcançar/pegar e retornar; integrar ao baú, não inventar item.",
+      "files": [
+        "sprites/luna_interact_00.png",
+        "sprites/luna_interact_01.png",
+        "sprites/luna_interact_02.png",
+        "sprites/luna_interact_03.png"
+      ]
+    },
+    "victory": {
+      "count": 4,
+      "render_frames_per_pose": [
+        15,
+        25,
+        50,
+        30
+      ],
+      "duration_seconds": 2.0,
+      "mode": "one_shot",
+      "description": "Celebração contida, 2 s, retorno à guarda.",
+      "files": [
+        "sprites/luna_victory_00.png",
+        "sprites/luna_victory_01.png",
+        "sprites/luna_victory_02.png",
+        "sprites/luna_victory_03.png"
+      ]
+    }
+  },
+  "transitions": {
+    "count": 6,
+    "files": [
+      "sprites/luna_transitions_00.png",
+      "sprites/luna_transitions_01.png",
+      "sprites/luna_transitions_02.png",
+      "sprites/luna_transitions_03.png",
+      "sprites/luna_transitions_04.png",
+      "sprites/luna_transitions_05.png"
+    ],
+    "one_shot_segments": {
+      "idle_to_walk": {
+        "indices": [
+          0,
+          1
+        ],
+        "holds": [
+          4,
+          5
+        ]
+      },
+      "walk_to_run": {
+        "indices": [
+          2,
+          3
+        ],
+        "holds": [
+          4,
+          4
+        ]
+      },
+      "run_to_idle": {
+        "indices": [
+          4,
+          5
+        ],
+        "holds": [
+          5,
+          5
+        ]
+      }
+    }
+  },
+  "vfx": {
+    "files": [
+      "efeitos/charge_orb.png",
+      "efeitos/dust.png",
+      "efeitos/fireball_00.png",
+      "efeitos/fireball_01.png",
+      "efeitos/fireball_02.png",
+      "efeitos/fireball_03.png",
+      "efeitos/impact.png",
+      "efeitos/mana_streak.png",
+      "efeitos/parry_flash.png",
+      "efeitos/revive_glow.png",
+      "efeitos/shield.png",
+      "efeitos/stun_stars.png"
+    ],
+    "fireball_frames": [
+      "efeitos/fireball_00.png",
+      "efeitos/fireball_01.png",
+      "efeitos/fireball_02.png",
+      "efeitos/fireball_03.png"
+    ],
+    "fireball_preview_fps": 15,
+    "vfx_canvas_px": [
+      256,
+      256
+    ]
+  },
+  "warnings": [
+    "Root and scale are approximate artistic references; validate with Godot collision and anatomy.",
+    "Right-facing only; validate anatomical mutation side before adding left-facing art.",
+    "Do not change damage, speeds, cooldowns, physics, difficulty or input to match this visual prototype."
+  ]
+}
