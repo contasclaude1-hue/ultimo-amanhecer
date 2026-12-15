@@ -43,6 +43,8 @@ var jump_buffer_timer := 0.0
 var dash_timer := 0.0
 var dash_cooldown_timer := 0.0
 var facing := 1
+var _was_on_floor := false
+var _squash := 0.0  # >0 achata (pouso), <0 estica (pulo/dash)
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 
@@ -58,7 +60,7 @@ func _ready() -> void:
 func _build_sprite_frames() -> void:
 	var frames := SpriteFrames.new()
 	_add_animation(frames, "idle", "idle", 4, 6.0)
-	_add_animation(frames, "run", "run", 8, 12.0)
+	_add_animation(frames, "run", "run", 8, 14.0)
 	# jump usa os quadros de impulso/subida; fall usa o de queda.
 	frames.add_animation("jump")
 	frames.set_animation_speed("jump", 8.0)
@@ -66,8 +68,9 @@ func _build_sprite_frames() -> void:
 	frames.add_frame("jump", load("res://assets/sprites/luna_jump_1.png"))
 	frames.add_frame("jump", load("res://assets/sprites/luna_jump_2.png"))
 	frames.add_animation("fall")
-	frames.set_animation_speed("fall", 6.0)
+	frames.set_animation_speed("fall", 7.0)
 	frames.set_animation_loop("fall", true)
+	frames.add_frame("fall", load("res://assets/sprites/luna_jump_2.png"))
 	frames.add_frame("fall", load("res://assets/sprites/luna_jump_3.png"))
 	sprite.sprite_frames = frames
 
@@ -100,6 +103,7 @@ func _physics_process(delta: float) -> void:
 	# Dash básico (Shift): impulso horizontal curto.
 	if Input.is_action_just_pressed("dash") and dash_cooldown_timer <= 0.0:
 		dash_timer = DASH_TIME
+		_squash = -0.22
 		dash_cooldown_timer = DASH_COOLDOWN
 
 	if dash_timer > 0.0:
@@ -122,6 +126,7 @@ func _physics_process(delta: float) -> void:
 		# Pulo com coyote + buffer.
 		if jump_buffer_timer > 0.0 and coyote_timer > 0.0:
 			velocity.y = JUMP_VELOCITY
+			_squash = -0.18
 			jump_buffer_timer = 0.0
 			coyote_timer = 0.0
 
@@ -140,8 +145,14 @@ func _physics_process(delta: float) -> void:
 	if not dead and Input.is_action_pressed("shoot") and shoot_timer <= 0.0 and mana >= MANA_COST:
 		_shoot()
 
+	var fall_speed := velocity.y
 	move_and_slide()
+	# Squash & stretch: achata ao pousar, estica ao pular/dash.
+	if is_on_floor() and not _was_on_floor and fall_speed > 260.0:
+		_squash = clampf(fall_speed / 1400.0, 0.12, 0.3)
+	_was_on_floor = is_on_floor()
 	_update_animation(direction)
+	_update_sprite_motion(delta)
 
 
 func _update_animation(direction: float) -> void:
@@ -200,3 +211,23 @@ func respawn(at_position: Vector2) -> void:
 	invincible_timer = 1.0
 	dead = false
 	sprite.modulate = Color.WHITE
+
+
+func _update_sprite_motion(delta: float) -> void:
+	# Inclinação do corpo conforme o movimento: reforça o balanço do
+	# rabo de cavalo desenhado (corrida, subida, queda e dash).
+	_squash = move_toward(_squash, 0.0, delta * 1.6)
+	var base := 0.55
+	var stretch_x := 1.0 + _squash * 0.9
+	var stretch_y := 1.0 - _squash
+	if dash_timer > 0.0:
+		stretch_x = 1.18
+		stretch_y = 0.88
+	sprite.scale = Vector2(base * stretch_x, base * stretch_y)
+	sprite.position.y = -86.0 + (1.0 - stretch_y) * 88.0
+	var tilt := 0.0
+	if not is_on_floor():
+		tilt = clampf(velocity.y / 2600.0, -0.16, 0.22) * float(facing)
+	elif absf(velocity.x) > 40.0:
+		tilt = 0.07 * float(facing) + sin(Time.get_ticks_msec() / 90.0) * 0.015
+	sprite.rotation = lerpf(sprite.rotation, tilt, clampf(delta * 10.0, 0.0, 1.0))

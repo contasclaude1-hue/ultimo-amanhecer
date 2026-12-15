@@ -4,7 +4,7 @@ Plataforma 2D lateral desenhado à mão (Godot 4). Luna, a mensageira da cura,
 atravessa as ruínas de uma cidade pós-apocalíptica.
 
 ## Como jogar
-- **Windows:** baixe o ZIP da Etapa 2, extraia e dê dois cliques em
+- **Windows:** baixe o ZIP da Etapa 2 melhorada, extraia e dê dois cliques em
   `O-Ultimo-Amanhecer.exe` (se o SmartScreen avisar: "Mais informações" →
   "Executar assim mesmo").
 - **Godot:** abra o Godot 4 (4.3+), Importar → `project.godot`, F5.
@@ -14,17 +14,23 @@ atravessa as ruínas de uma cidade pós-apocalíptica.
 - **Espaço / W / ↑** — pular (segurar = pulo alto, soltar = pulo curto)
 - **Shift** — dash
 - **Mouse** — mirar a magia
-- **Clique esquerdo** — atirar esfera de energia (gasta mana)
+- **Clique esquerdo** — atirar bola de fogo azul (gasta mana)
 
 ## O que tem nesta etapa
 - Movimentação precisa estilo Celeste: coyote time, jump buffer, pulo de
   altura variável e dash (Etapa 1).
-- **Magia principal:** esfera de energia verde-azulada mirando com o mouse,
+- **Magia principal:** bola de fogo azul animada (chamas tremulantes,
+  rastro de fogo, luz pulsante e explosão no impacto) mirando com o mouse,
   ~4 tiros/s, 10 de mana por tiro, mana regenera com o tempo.
 - **HUD:** barras de vida e mana + contador de essência.
-- **Zumbi comum** desenhado à mão (andar e ataque): patrulha, persegue a
-  Luna ao detectar, ataca com as garras; morre com 3 tiros e solta
-  essência que voa até a Luna. São 4 na fase de teste.
+- **Zumbi comum** desenhado à mão (mesmo visual andando e atacando):
+  patrulha, pausa de alerta ao perceber a Luna, persegue com os braços
+  estendidos em ritmos diferentes por zumbi, ataca com as garras (dá para
+  escapar do golpe), reage ao dano com flash e recuo; morre com 3 tiros e
+  solta essência que voa até a Luna. São 4 na fase de teste. A hitbox
+  cobre o corpo inteiro, incluindo a cabeça.
+- **Luna:** rabo de cavalo longo balançando na corrida, no pulo e na queda,
+  com inclinação do corpo e squash & stretch ao pousar/pular/dash.
 - Dano na Luna: flash vermelho, empurrão e breve invencibilidade.
   Se a vida zerar, ela renasce no início (essência mantida).
 
